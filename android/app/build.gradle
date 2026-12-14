@@ -4,7 +4,7 @@ android {
     namespace = "com.echorush.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.echorush.game"
+        applicationId "com.bojogaesam.myapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // 버전: GitHub 자동 빌드가 번호를 붙임 (스토어에 올릴 때마다 versionCode가 커야 함)
