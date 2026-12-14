@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'www');
 const DEMO = process.argv.includes('--demo');
-const FILES = ['index.html', 'manifest.webmanifest', 'sw.js'].concat(DEMO ? ['privacy.html', '.nojekyll'] : []);
+const FILES = ['index.html', 'manifest.webmanifest', 'sw.js'].concat(DEMO ? ['privacy.html', 'terms.html', '.nojekyll'] : []);
 const DIRS = ['src', 'icons'];
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const f of FILES) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
