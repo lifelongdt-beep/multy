@@ -8,13 +8,13 @@ const HW = EchoSim.W * S / 2, HH = EchoSim.H * S / 2, BACK = -HH - 2.6, SIDE = H
 const flat = (w, h, d) => new BoxGeometry(w, h, d);
 
 function floor() {
-  const tones = ['#c89a68', '#c29260', '#cfa171', '#bd8d5c'], out = [], w = 1.5;
+  const tones = ['#8d735f', '#87705d', '#937963', '#836a57'], out = [], w = 1.5;
   let n = 0;
   for (let x = -SIDE; x < SIDE; x += w) {
     let z = BACK - (n % 3) * 1.7;
     while (z < HH + 10) { const l = 5 + ((n * 7) % 4); out.push(part(flat(w - 0.05, 0.2, l - 0.05), tones[(n * 5 + (n >> 2)) % 4], [x + w / 2, -0.1, z + l / 2])); z += l; n += 1; }
   }
-  out.push(part(flat(SIDE * 2, 0.1, HH * 2 + 20), '#8d6540', [0, -0.13, 4]));
+  out.push(part(flat(SIDE * 2, 0.1, HH * 2 + 20), '#5d4a3e', [0, -0.13, 4]));
   return build(out);
 }
 
@@ -63,8 +63,15 @@ export function createClassroom(material) {
   for (const [geo, cast] of [[floor(), false], [walls(), false], [furniture(), true]]) { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = cast; g.add(m); }
   ao.add(shade(SIDE * 2, 5, 0, BACK + 2.5, 'z'), shade(4, HH * 2 + 14, -SIDE + 2, 3, 'x'), shade(4, HH * 2 + 14, SIDE - 2, 3, 'x'));
   // 창문으로 들어온 햇빛 자국
-  const sun = new Group(), mat = new MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.17, depthWrite: false });
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const m = new Mesh(new PlaneGeometry(4.6, 3.1), mat); m.rotation.set(-Math.PI / 2, 0, -0.45); m.position.set(-4.2 + j * 4.7 * 0.9, 0.02, -9.5 + i * 9.6 + j * -2.05); sun.add(m); }
+  const sun = new Group(), mat = new MeshBasicMaterial({ color: '#ffd08a', transparent: true, opacity: 0.2, depthWrite: false });
+  for (const z of [-8.5, 1.5, 11.5]) {
+    const win = new Group(); win.position.set(-2.6, 0.02, z); win.rotation.y = -0.32;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      const m = new Mesh(new PlaneGeometry(3.6, 2.1), mat);
+      m.rotation.x = -Math.PI / 2; m.position.set(a * 1.95, 0, b * 1.2); win.add(m);
+    }
+    sun.add(win);
+  }
   g.add(ao, sun);
   return { group: g, ao };
 }

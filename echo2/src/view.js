@@ -8,9 +8,10 @@ import { Decals } from './decals.js';
 import { createClassroom } from './classroom.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
-const WHITE = new Color(1, 1, 1), FLASH = new Color(3.2, 3.2, 3.2), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(3, 1.2, 1.2), tint = new Color();
+const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(3, 1.2, 1.2), tint = new Color();
 const BULLET = ['#ffd84d', '#ff9f43', '#ff6f91', '#c77dff', '#5ec8ff', '#3ddc97'].map((c) => new Color(c)), CRIT = new Color('#fff3a0'), ECHO = new Color('#8fe3ff');
-const PERSON_S = 40 / 2.6 * S;   // 사람 키를 게임 좌표 40으로
+const PERSON_S = 52 / 2.6 * S;   // 사람 키를 게임 좌표 52로
+const LEAN = -0.5;               // 위에서 내려다봐도 얼굴이 보이게 몸을 뒤로 젖힘
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** 밝은 곳과 어두운 곳이 부드러운 장난감 재질 + 테두리 빛(rim) */
@@ -102,7 +103,7 @@ export class View {
   }
 
   _person(kind, x, y, yaw, h = 0, roll = 0, size = 1, color = WHITE) {
-    this.person[kind].add(toWorld(x, y, h), PERSON_S * size, yaw, 0, roll, color);
+    this.person[kind].add(toWorld(x, y, h), PERSON_S * size, yaw, LEAN, roll, color);
     this.contact.blob(x, y, 15 * size, '#2a1608', 0.5 * size);
   }
 
@@ -117,14 +118,14 @@ export class View {
     if (this.cheer > 0) { this.cheer -= dt; pose.h = Math.abs(Math.sin(now / 90)) * 12; }
     const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2;
     this._person('kid', p.x, p.y, this.hero.yaw, pose.h, pose.roll, 1, blink ? HURT : WHITE);
-    fl.ring(p.x, p.y, 19 + 4 * pulse, 4, '#5dffa0', 0.95); add('arrow', p.x, p.y, 58 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
+    fl.ring(p.x, p.y, 19 + 4 * pulse, 4, '#5dffa0', 0.95); add('arrow', p.x, p.y - 20, 56 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
     // 에코
     sim.echoes.forEach((ec, i) => {
       if (!ec.alive || ec.down > 0) { if (this.echoPose[i]) this.echoPose[i].x = null; return; }
       const q = this.echoPose[i] || (this.echoPose[i] = { x: null, y: null, yaw: 0, walk: i }), w = this._walk(q, ec.x, ec.y, dt);
-      this.echo.add(toWorld(ec.x, ec.y, w.h), PERSON_S * 0.92 * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), q.yaw, 0, w.roll);
+      this.echo.add(toWorld(ec.x, ec.y, w.h), PERSON_S * 0.92 * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), q.yaw, LEAN, w.roll);
       fl.ring(ec.x, ec.y, 14, 2, '#6fd6ff', 0.45);
     });
 
@@ -134,19 +135,19 @@ export class View {
       let m = this.seen.get(e); if (!m) this.seen.set(e, m = { t: 0, k: Math.random() * 6 });
       m.t += dt;
       const boss = e.type === 'boss', out = Math.max(0, -e.x, e.x - W, -e.y, e.y - H);   // 벽 밖에서 들어올 때는 작게 시작
-      let s = e.r * (boss ? 1.25 : 1.4) * clamp(m.t / 10, 0.05, 1) * (boss ? 1 : clamp(1 - (out - 10) / 30, 0.01, 1));
+      let s = e.r * (boss ? 1.4 : 1.75) * clamp(m.t / 10, 0.05, 1) * (boss ? 1 : clamp(1 - (out - 10) / 30, 0.01, 1));
       if (!boss && e.age > life - fade) s *= Math.max(0.35, (life - e.age) / fade);
       const beat = now / (boss ? 420 : 130) + m.k, hop = boss ? 5 + Math.sin(beat) * 4 : e.type === 'hw' ? 0 : e.type === 'alarm' ? 6 + Math.sin(beat / 2) * 3 : e.calm > 0 ? 0 : Math.abs(Math.sin(beat)) * 4;
       const squash = boss || e.type === 'hw' ? Math.sin(beat / (boss ? 1 : 1.5)) * 0.06 : 0, shiver = e.warn ? Math.sin(now / 18) * 0.12 : 0;
-      this.enemy[e.type in this.enemy ? e.type : 'test'].add(toWorld(e.x, e.y, hop), [s * S * (1 + squash), s * S * (1 - squash), s * S * (1 + squash)], toPlayer(e.x, e.y) * 0.45, 0, shiver, e.flash > 0 ? FLASH : e.calm > 0 ? CALM : WHITE);
+      this.enemy[e.type in this.enemy ? e.type : 'test'].add(toWorld(e.x, e.y, hop), [s * S * (1 + squash), s * S * (1 - squash), s * S * (1 + squash)], toPlayer(e.x, e.y) * 0.45, LEAN, shiver, e.flash > 0 ? FLASH : e.calm > 0 ? CALM : WHITE);
       this.contact.blob(e.x, e.y, s * 1.15, '#2a1608', 0.5);
-      if (out < 10) fl.ring(e.x, e.y, s * 1.12 + 2, boss ? 3.5 : 2, '#ff4d62', boss ? 0.9 : 0.75);
+      if (out < 10) fl.ring(e.x, e.y, s + 2, boss ? 3.5 : 2, '#ff4d62', boss ? 0.9 : 0.75);
       if (e.warn) this.danger.ring(e.x, e.y, e.r + 12, 3, '#ff3b4e', 0.95);
       if (e.calm > 0) add('heart', e.x, e.y, s * 2.2 + 8, 4.5 * Math.min(1, e.calm / 30), 0);
     }
     if (this.ghost) {   // 보스 극복 순간: 부풀었다가 반짝이며 사라진다
       const g = this.ghost; g.t += dt;
-      if (g.t < 40) { const k = g.r * 1.25 * (1 + Math.sin(g.t / 40 * Math.PI * 0.6) * 0.4) * S; this.enemy.boss.add(toWorld(g.x, g.y, 6 + g.t * 0.3), k, Math.sin(g.t * 1.3) * 0.25, 0, 0, Math.floor(g.t / 4) % 2 ? FLASH : WHITE); }
+      if (g.t < 40) { const k = g.r * 1.4 * (1 + Math.sin(g.t / 40 * Math.PI * 0.6) * 0.4) * S; this.enemy.boss.add(toWorld(g.x, g.y, 6 + g.t * 0.3), k, Math.sin(g.t * 1.3) * 0.25, LEAN, 0, Math.floor(g.t / 4) % 2 ? FLASH : WHITE); }
       else { for (const c of ['#9a80ff', '#ffe066', '#ffffff']) this.burst(g.x, g.y, c, 26, 2.4); this.waves.push({ x: g.x, y: g.y, r: 190, t: 0, c: '#ffe066' }); this.shake = 12; this.ghost = null; }
     }
 
@@ -186,11 +187,11 @@ export class View {
     }
 
     // 구슬·회복 아이템·공격
-    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else add('gem', g.x, g.y, 7 + bob, 4.2 + Math.min(3, g.v * 0.5), now / 500 + g.y); }
+    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else add('gem', g.x, g.y, 7 + bob, 5.6 + Math.min(3, g.v * 0.5), now / 500 + g.y); }
     for (const b of sim.bullets) { const e = b.owner === 'echo'; this.bullet.add(toWorld(b.x, b.y, 15), (e ? 4 : 5.5 + (b.crit ? 2 : 0)) * S, Math.atan2(b.vx, b.vy), 0, now / 90, e ? ECHO : b.crit ? CRIT : BULLET[b.tier % BULLET.length]); }
     for (const o of sim.orbs) { const e = o.owner === 'echo'; this.item.orb.add(toWorld(o.x, o.y, 15), (e ? 4.5 : 7) * S, -o.ang, 0, 0, e ? ECHO : WHITE); }
     const red = tint.set('#ff3d55');
-    for (const b of sim.ebullets) { const q = toWorld(b.x, b.y, 12); this.shotOut.add(q, (b.r + 2) * S, 0, 0, 0, red); this.shotIn.add(q, (b.r - 1.2) * S); this.danger.ring(b.x, b.y, b.r + 1, 2, '#ff3d55', 0.4); }
+    for (const b of sim.ebullets) { const q = toWorld(b.x, b.y, 12); this.shotOut.add(q, (b.r + 3.2) * S, 0, 0, 0, red); this.shotIn.add(q, (b.r - 0.6) * S); this.danger.ring(b.x, b.y, b.r + 1, 2, '#ff3d55', 0.4); }
 
     // 위험 예고: 짜증 폭탄
     for (const h of sim.hazards) if (h.kind === 'drop') {

@@ -1,7 +1,7 @@
 /* 같은 모양 여러 개를 한 번에 그리는 묶음. 매 화면 begin → add… → end */
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Object3D } from 'three';
 
-const o = new Object3D(); o.rotation.order = 'YXZ';
+const o = new Object3D(); // 기본 순서(XYZ): pitch는 항상 카메라 쪽 기준이라, 어느 쪽을 보든 얼굴이 카메라로 살짝 들린다
 const WHITE = new Color(1, 1, 1);
 
 export class Pool {
