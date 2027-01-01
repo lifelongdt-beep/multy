@@ -9,13 +9,16 @@ import { createClassroom } from './classroom.js';
 import { Walker } from './motion.js';
 import { POSE, shared, surfaceMaterial } from './surface.js';
 import { SAY } from './words.js';
+import { poseCode } from './faces.js';
+import { echoFace, heroFace, hurtFace, idle, Mood, rescueFace, show } from './mood.js';
+import { LEG_LENGTH, REAL_ENEMY, REAL_PERSON } from './real.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
-const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(3, 1.2, 1.2), tint = new Color();
+const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.7, 0.85, 0.85), tint = new Color();
 const BULLET = ['#ffd84d', '#ff9f43', '#ff6f91', '#c77dff', '#5ec8ff', '#3ddc97'].map((c) => new Color(c)), CRIT = new Color('#fff3a0'), ECHO = new Color('#8fe3ff');
-const PERSON_S = { toy: 58 / 2.84 * S, real: 68 / 2.72 * S };   // 사람 키를 게임 좌표로
-const LEG = { toy: 14, real: 27 };          // 다리 길이 (게임 좌표)
-const LEAN = { toy: -0.42, real: -0.44 };   // 위에서 내려다봐도 얼굴이 보이게 뒤로 살짝 젖힘
+const PERSON_S = { toy: 66 / 2.84 * S, real: 74 / 2.57 * S };   // 사람 키를 게임 좌표로 (표정이 보이게 조금 크게)
+const LEG = { toy: 16, real: LEG_LENGTH * 74 / 2.57 };          // 다리 길이 (게임 좌표)
+const LEAN = { toy: -0.46, real: -0.5 };   // 위에서 내려다봐도 얼굴이 보이게 뒤로 살짝 젖힘
 const LINE = { hero: [['#ffffff', 1.4], ['#14265e', 2.3]], foe: [['#3a0718', 1.5]], friend: [['#123a5c', 1.2]] };   // 윤곽선: 나는 흰색(바깥은 남색), 적은 검붉은색, 도울 사람은 남색
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -35,7 +38,7 @@ const REST = { phase: 0, amp: 0, yaw: 0, h: 0, tilt: 0 };
 export class View {
   constructor(scene) {
     this.materials = {
-      room: surfaceMaterial({ rim: 0, rig: false, roughness: 0.8 }), toy: surfaceMaterial({ rim: 0.5 }), hero: surfaceMaterial({ rim: 0.8 }),
+      room: surfaceMaterial({ rim: 0, rig: false, roughness: 0.8 }), toy: surfaceMaterial({ rim: 0.5 }), hero: surfaceMaterial({ rim: 0.4, fill: 0.38 }), person: surfaceMaterial({ rim: 0.4, fill: 0.38 }),
       echo: surfaceMaterial({ rim: 1.3, rimColor: '#bdf0ff', color: '#8fd8ff', emissive: '#1d7fe0', emissiveIntensity: 0.4, transparent: true, opacity: 0.5 }),
       shiny: surfaceMaterial({ rim: 0.5, roughness: 0.25, emissive: '#1fd68c', emissiveIntensity: 0.16 }),
     };
@@ -47,7 +50,7 @@ export class View {
     this.floor = new Decals(scene, 260, { height: 0.8, order: 2 });
     this.danger = new Decals(scene, 40, { height: 1, order: 8, onTop: true });
     this.enemy = {}; for (const t in ENEMY) this.enemy[t] = pool(ENEMY[t](), m.toy, t === 'boss' ? 2 : 260, { shadow: true, line: LINE.foe });
-    this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), k === 'kid' ? m.hero : m.toy, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
+    this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), k === 'kid' ? m.hero : m.person, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
     this.echo = pool(PERSON.kid(), m.echo, 10, { order: 3 });
     this.item = {};
     for (const k of ['milk', 'litter', 'pot', 'toy', 'gift']) this.item[k] = pool(ITEM[k](), m.toy, 12, { shadow: true });
@@ -63,7 +66,6 @@ export class View {
   /** 사실적 스킨 모양을 하나씩 빚는다 (한 번만). 화면이 멈추지 않도록 사이사이 쉰다 */
   sculptReal(progress = () => {}) {
     return this.sculpting ||= (async () => {
-      const { REAL_ENEMY, REAL_PERSON } = await import('./real.js');
       const jobs = [...Object.keys(REAL_PERSON).map((k) => [this.person[k], REAL_PERSON[k]]), ...Object.keys(REAL_ENEMY).map((k) => [this.enemy[k], REAL_ENEMY[k]]), [this.echo, () => REAL_PERSON.kid(1.7)]];
       for (let i = 0; i < jobs.length; i++) { jobs[i][0].geos.real = jobs[i][1](); progress((i + 1) / jobs.length); await new Promise((r) => setTimeout(r)); }
     })();
@@ -74,7 +76,7 @@ export class View {
   }
 
   reset() {
-    this.seen = new WeakMap(); this.particles = []; this.waves = []; this.ghost = null; this.shake = 0; this.cheer = 0;
+    this.seen = new WeakMap(); this.particles = []; this.waves = []; this.ghost = null; this.shake = 0; this.cheer = this.ouch = this.treat = 0; this.moods = {};
     this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0;
   }
 
@@ -92,13 +94,14 @@ export class View {
       case 'kill':
         if (ev.type === 'boss') { this.ghost = { x: ev.x, y: ev.y, r: ev.r, t: 0 }; this.shake = 10; } else this.burst(ev.x, ev.y, BURST[ev.type] || '#ffffff', 7);
         break;
-      case 'hurt': this.shake = Math.max(this.shake, 6); break;
+      case 'hurt': this.shake = Math.max(this.shake, 6); this.ouch = 34; break;
       case 'nova': this.waves.push({ x: sim.player.x, y: sim.player.y, r: EchoSim.derive(sim.player.stats, sim.bonus).novaR, t: 0, c: '#ffd34d' }); break;
       case 'boss': case 'phase': this.shake = Math.max(this.shake, 8); break;
       case 'dropHit': this.shake = Math.max(this.shake, 4); this.burst(ev.x, ev.y, '#ff6a4d', 14, 1.2); this.waves.push({ x: ev.x, y: ev.y, r: TUNING.dropR * 1.5, t: 0, c: '#ff8a5c' }); break;
       case 'warm': this.waves.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, c: '#ffb3d4' }); break;
       case 'helped': this.cheer = 50; this.burst(ev.x, ev.y, '#ff6fa3', 8, 0.9, 'heart'); break;
-      case 'drink': case 'heal': this.burst(sim.player.x, sim.player.y, '#7dffb2', 8, 0.7); break;
+      case 'gotItem': case 'synergy': this.treat = 70; break;
+      case 'drink': case 'heal': this.treat = 50; this.burst(sim.player.x, sim.player.y, '#7dffb2', 8, 0.7); break;
       case 'levelup': this.waves.push({ x: sim.player.x, y: sim.player.y, r: 46, t: 0, c: '#7dffb2' }); break;
       case 'deed':
         if (ev.what === 'escortStart') this.escort = { t: 0, from: ev.x };
@@ -109,13 +112,17 @@ export class View {
   }
 
   /** 사람 하나 그리기. g: 걸음(Walker.pose), pose: 몸짓 번호, force: 몸짓 세기 */
-  _person(pool, x, y, g, { yaw = g.yaw, pose = POSE.none, force = 1, h = 0, size = 1, color = WHITE } = {}) {
-    pool.add(toWorld(x, y, g.h * size + h), PERSON_S[this.skin] * size, yaw, LEAN[this.skin], 0, color, [g.phase, g.amp, pose, force], g.tilt);
+  _person(pool, x, y, g, { yaw = g.yaw, pose = POSE.none, force = 1, h = 0, size = 1, color = WHITE, face = [0, 0] } = {}) {
+    pool.add(toWorld(x, y, g.h * size + h), PERSON_S[this.skin] * size, yaw, LEAN[this.skin], 0, color, [g.phase, g.amp, poseCode(pose, ...face), force], g.tilt);
     this.contact.blob(x, y, 15 * size, '#14100f', 0.6 * size);
   }
+  /** 이름표마다 표정을 기억한다 */
+  _face(id, want) { const m = this.moods[id] ||= new Mood(Object.keys(this.moods).length); return m.feel(want, this.now, this.dt); }
   /** 이름표마다 걸음을 기억한다 */
   _gait(id, x, y, dt, rest) { return (this.walkers[id] ||= new Walker(LEG[this.skin])).step(x, y, dt, rest); }
-  say(x, y, text, tone = '') { this.talk.push({ x, y, h: this.skin === 'real' ? 78 : 68, text, tone }); }
+  /** 말풍선이 뜨는 높이 (머리 바로 위) */
+  get top() { return this.skin === 'real' ? 82 : 76; }
+  say(x, y, text, tone = '') { this.talk.push({ x, y, h: this.top, text, tone }); }
 
   /** 다리를 다친 친구를 보건실까지: 친구, 가는 길 화살표, 도착 자리, 표지판, 보건 선생님 */
   _clinic(es, sim, now, dt, toPlayer, pulse) {
@@ -126,14 +133,14 @@ export class View {
     if (!g) return;
     if (this.sign.visible) {
       const q = toWorld(g.x - g.dir * 52, g.y - 26, 0); this.sign.position.set(q.x, 0, q.z); this.sign.rotation.set(-0.3, -g.dir * 0.12, 0); this.sign.scale.setScalar(k * 1.2);
-      this._person(this.person.nurse, g.x - g.dir * 4, g.y - 20, REST, { yaw: -g.dir * 0.9, pose: arrived ? POSE.cheer : POSE.none, force: 0.8, size: 1.08 * Math.max(0.05, k) });
+      this._person(this.person.nurse, g.x - g.dir * 4, g.y - 20, REST, { yaw: -g.dir * 0.9, pose: arrived ? POSE.cheer : POSE.none, force: 0.8, size: 1.08 * Math.max(0.05, k), face: this._face('nurse', arrived ? 'happy' : idle(now, 5)) });
       fl.ring(g.x, g.y, 24 + 2 * pulse, 4, '#35e39a', k, 1, 0.35);
     }
     if (!es) { delete this.walkers.hurt; return; }
     const e = this.escort ||= { t: 0 }; e.t += dt;
     if (walk) {
       const gait = this._gait('hurt', es.x, es.y, dt, toPlayer(es.x, es.y) * 0.5), left = Math.abs(es.goal - es.x), whole = Math.abs(g.x - g.from) || 1;
-      this._person(this.person.hurt, es.x, es.y, gait, { pose: POSE.limp, h: gait.amp * 2.2 * Math.max(0, Math.sin(gait.phase)), color: es.inv > 30 ? HURT : WHITE });
+      this._person(this.person.hurt, es.x, es.y, gait, { pose: POSE.limp, h: gait.amp * 2.2 * Math.max(0, Math.sin(gait.phase)), color: es.inv > 30 ? HURT : WHITE, face: this._face('hurt', hurtFace(es, e.t, left)) });
       fl.ring(es.x, es.y, 22, 4, '#6fd6ff', 1, clamp(es.hp / es.maxhp, 0, 1), 0.18);
       // 남은 길만 화살표로: 목적지 쪽으로 흘러간다
       const gap = 30, flow = (now / 26) % gap;
@@ -145,12 +152,13 @@ export class View {
       if (es.waiting) fl.ring(es.x, es.y, 30 + 6 * pulse, 2, '#ffd84d', 0.9);
       this.mission = { progress: clamp(1 - left / whole, 0, 1), waiting: es.waiting, hp: es.hp / es.maxhp };
     } else if (es.state === 'fail') {
-      this._person(this.person.hurt, es.x, es.y, REST, { pose: POSE.cower, size: Math.max(0.05, clamp(es.fade / 40, 0, 1)) }); this.say(es.x, es.y, SAY.rest, 'hurt');
+      this._person(this.person.hurt, es.x, es.y, REST, { pose: POSE.cower, size: Math.max(0.05, clamp(es.fade / 40, 0, 1)), face: this._face('hurt', hurtFace(es, 0, 0)) }); this.say(es.x, es.y, SAY.rest, 'hurt');
     }
   }
 
-  /** now: 실제 시각(ms), dt: 지난 시간(1/60초 단위) */
-  sync(sim, now, dt) {
+  /** now: 실제 시각(ms), dt: 지난 시간(1/60초 단위), stage: 시작 화면이면 주인공을 크게 보여 준다 */
+  sync(sim, now, dt, stage = false) {
+    this.now = now; this.dt = dt;
     for (const p of this.pools) p.begin();
     for (const d of [this.contact, this.floor, this.danger]) d.begin();
     this.talk.length = 0; shared.uTime.value = (now / 1000) % 1000; this.room.air.tick(now);
@@ -158,17 +166,18 @@ export class View {
 
     // 나
     const pulse = 0.5 + 0.5 * Math.sin(now / 200), me = this.hero.step(p.x, p.y, dt), happy = this.cheer > 0;
-    if (happy) this.cheer -= dt;
+    for (const k of ['cheer', 'ouch', 'treat']) this[k] = Math.max(0, this[k] - dt);
+    const mine = stage ? show(now) : heroFace(sim, this, this.hero.still, now), big = stage ? 2.1 : 1, wave = happy || (stage && mine === 'happy');
     const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2;
-    this._person(this.person.kid, p.x, p.y, me, { pose: happy ? POSE.cheer : POSE.none, h: happy ? Math.abs(Math.sin(now / 130)) * 7 : 0, color: blink ? HURT : WHITE });
-    fl.ring(p.x, p.y, 19 + 4 * pulse, 4, '#5dffa0', 0.95); add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
+    this._person(this.person.kid, p.x, p.y, me, { pose: wave ? POSE.cheer : POSE.none, h: wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0, color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
+    fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
     // 에코
     sim.echoes.forEach((ec, i) => {
       if (!ec.alive || ec.down > 0) { if (this.echoPose[i]) this.echoPose[i].reset(); return; }
       const g = (this.echoPose[i] ||= new Walker(LEG[this.skin], i)).step(ec.x, ec.y, dt);
-      this.echo.add(toWorld(ec.x, ec.y, g.h), PERSON_S[this.skin] * 0.92 * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), g.yaw, LEAN[this.skin], 0, WHITE, [g.phase, g.amp, 0, 0], g.tilt);
+      this.echo.add(toWorld(ec.x, ec.y, g.h), PERSON_S[this.skin] * 0.92 * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), g.yaw, LEAN[this.skin], 0, WHITE, [g.phase, g.amp, poseCode(0, ...this._face(`echo${i}`, echoFace(ec, i, this.cheer, now))), 0], g.tilt);
       fl.ring(ec.x, ec.y, 14, 2, '#6fd6ff', 0.45);
     });
 
@@ -200,7 +209,7 @@ export class View {
       const a = hp.state === 'wait' ? 1 : clamp(hp.fade / 25, 0, 1), bye = hp.state !== 'wait';
       fl.ring(hp.x, hp.y, hp.r, sim.helperShield() ? 5 : 3, '#ffd34d', a, 1, 0.28);
       if (hp.prog > 0 && !bye) fl.ring(hp.x, hp.y, hp.r - 6, 5, '#2fe08a', 1, hp.prog / hp.need);
-      this._person(this.person.teacher, hp.x, hp.y, REST, { yaw: toPlayer(hp.x, hp.y) * 0.5, pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a) });
+      this._person(this.person.teacher, hp.x, hp.y, REST, { yaw: toPlayer(hp.x, hp.y) * 0.5, pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a), face: this._face('teacher', bye ? 'happy' : hp.prog > 0 ? 'calm' : idle(now, 9)) });
       if (!bye && hp.t % 420 < 260 && hp.prog === 0) this.say(hp.x, hp.y, SAY.teacher);
       if (hp.state === 'done') add('heart', hp.x, hp.y, 64, 7 * a, 0);
     }
@@ -210,17 +219,17 @@ export class View {
     if (rs) {
       const wait = rs.state === 'wait', k = wait ? 1 : clamp(rs.fade / 30, 0, 1);
       // 도움을 받은 사람은 같은 자리의 allies가 이어서 보여 준다
-      if (rs.state !== 'done') this._person(this.person[rs.kind] || this.person.friend, rs.x + (wait && rs.kind === 'child' ? Math.sin(now / 35) * 0.7 : 0), rs.y, REST, { yaw: toPlayer(rs.x, rs.y) * 0.5, pose: !wait ? POSE.none : rs.kind === 'child' ? POSE.cower : rs.kind === 'elder' ? POSE.carry : POSE.cheer, force: rs.kind === 'friend' ? 0.8 : 1, size: Math.max(0.05, k) });
+      if (rs.state !== 'done') this._person(this.person[rs.kind] || this.person.friend, rs.x + (wait && rs.kind === 'child' ? Math.sin(now / 35) * 0.7 : 0), rs.y, REST, { yaw: toPlayer(rs.x, rs.y) * 0.5, pose: !wait ? POSE.none : rs.kind === 'child' ? POSE.cower : rs.kind === 'elder' ? POSE.carry : POSE.cheer, force: rs.kind === 'friend' ? 0.8 : 1, size: Math.max(0.05, k), face: this._face('rescue', rescueFace(rs)) });
       if (wait && rs.t % 420 < 260) this.say(rs.x, rs.y, SAY.help);
       if (wait) { const left = clamp(1 - rs.t / (TUNING.deedRescueStay * TICK), 0, 1); fl.ring(rs.x, rs.y, 24, 4, left > 0.35 ? '#ffd84d' : '#ff6b8a', 1, left, 0.15); add('bang', rs.x, rs.y, 62 + Math.sin(now / 200) * 3, 9, Math.sin(now / 300) * 0.5); }
     }
     this._clinic(es, sim, now, dt, toPlayer, pulse);
     for (const a of sim.allies) {
       const wave = a.wave > 0, k = clamp(a.t / 40, 0.05, 1), id = this.healed.has(a) ? 'healed' : `ally${a.kind}`, g = this._gait(id, a.x, a.y, dt, toPlayer(a.x, a.y) * 0.5);
-      this._person(this.person[id === 'healed' ? 'hurt' : a.kind] || this.person.friend, a.x, a.y, g, { pose: wave ? POSE.cheer : id === 'healed' ? POSE.limp : POSE.none, h: a.wave > 50 ? Math.abs(Math.sin(now / 130)) * 7 : 0, size: k });
+      this._person(this.person[id === 'healed' ? 'hurt' : a.kind] || this.person.friend, a.x, a.y, g, { pose: wave ? POSE.cheer : id === 'healed' ? POSE.limp : POSE.none, h: a.wave > 50 ? Math.abs(Math.sin(now / 130)) * 7 : 0, size: k, face: this._face(id, wave ? 'happy' : idle(now, 2)) });
       if (wave) { add('heart', a.x - 20, a.y, 50 + Math.sin(now / 150) * 3, 6, 0); this.say(a.x, a.y, id === 'healed' ? SAY.healed : SAY.thanks, 'happy'); }
     }
-    if (vs) { const k = vs.state === 'come' ? 1 : clamp(vs.fade / 40, 0.05, 1); this._person(this.person[vs.kind] || this.person.friend, vs.x, vs.y, this._gait('visitor', vs.x, vs.y, dt, toPlayer(vs.x, vs.y) * 0.6), { pose: vs.state === 'come' ? POSE.carry : POSE.cheer, size: k }); if (vs.state === 'come') this.say(vs.x, vs.y, SAY.visit, 'happy'); if (vs.state === 'come') add('gift', vs.x, vs.y + 12, 24, 7, 0.3); }
+    if (vs) { const k = vs.state === 'come' ? 1 : clamp(vs.fade / 40, 0.05, 1); this._person(this.person[vs.kind] || this.person.friend, vs.x, vs.y, this._gait('visitor', vs.x, vs.y, dt, toPlayer(vs.x, vs.y) * 0.6), { pose: vs.state === 'come' ? POSE.carry : POSE.cheer, size: k, face: this._face('visitor', vs.state === 'come' ? 'star' : 'happy') }); if (vs.state === 'come') this.say(vs.x, vs.y, SAY.visit, 'happy'); if (vs.state === 'come') add('gift', vs.x, vs.y + 12, 24, 7, 0.3); }
     for (const sp of d.spots) {
       const a = Math.min(1, sp.t / 60);
       add(sp.kind in this.item ? sp.kind : 'litter', sp.x, sp.y, 13, 10 * a, now / 900 + sp.x);

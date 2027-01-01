@@ -108,8 +108,8 @@ function start() {
         const boss = sim.bossAlive ? sim.enemies.find((e) => e.type === 'boss') : null; Music.setBoss(!!boss, boss && boss.def);
       } else if ((endWait -= dt) <= 0) { endWait = 0; finish(); }
       if (slow > 0) slow -= dt;
-      view.sync(sim, now, dt); if (state === 'play') { hud.update(sim, dt); hud.mission(view.mission); hud.talk(view.talk, at); }
-    } else if (state === 'menu') { now += ms; view.sync(sim, now, dt); }
+      view.sync(sim, now, dt); if (state === 'play') { hud.update(sim, dt); hud.mission(view.mission); hud.talk(view.talk, at, { x: sim.player.x, y: sim.player.y, h: view.top }); }
+    } else if (state === 'menu') { now += ms; view.sync(sim, now, dt, true); }
     const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다
     camera.position.set(base.p.x + (Math.random() - 0.5) * k, base.p.y + (Math.random() - 0.5) * k, base.p.z);
     gfx.render();

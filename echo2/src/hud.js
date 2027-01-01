@@ -64,12 +64,15 @@ export function createHud({ onPick, input }) {
       $('missionbar').style.transform = `scaleX(${m.progress})`; $('mission').setAttribute('aria-label', `${Math.round(m.progress * 100)}%`);
     },
     /** 말풍선: 머리 위에 작게. at(x, y, h) → 화면 좌표 */
-    talk(list, at) {
+    /** me: 내 자리와 머리 높이. 말풍선이 내 얼굴을 가리면 머리 위로 올린다 */
+    talk(list, at, me) {
+      const top = me && at(me.x, me.y, me.h), chin = me && at(me.x, me.y, me.h * 0.4);
       bubbles.forEach((b, i) => {
         const s = list[i]; b.hidden = !s; if (!s) return;
         if (b.textContent !== s.text) { b.textContent = s.text; b.half = 0; } b.dataset.tone = s.tone;
-        b.half ||= b.offsetWidth / 2; const q = at(s.x, s.y, s.h), x = Math.max(b.half + 4, Math.min(innerWidth - b.half - 4, q.x));
-        b.style.transform = `translate(${x - b.half}px, ${q.y}px) translateY(-100%)`; b.style.setProperty('--tail', `${Math.max(10, Math.min(b.half * 2 - 10, q.x - x + b.half))}px`);
+        b.half ||= b.offsetWidth / 2; const q = at(s.x, s.y, s.h), x = Math.max(b.half + 4, Math.min(innerWidth - b.half - 4, q.x)); let y = q.y;
+        if (me && Math.abs(x - top.x) < b.half + 20 && y > top.y && y - 26 < chin.y) y = top.y;
+        b.style.transform = `translate(${x - b.half}px, ${y}px) translateY(-100%)`; b.style.setProperty('--tail', `${Math.max(10, Math.min(b.half * 2 - 10, q.x - x + b.half))}px`);
       });
     },
     clear() { shown = null; $('cards').hidden = true; document.body.classList.remove('choosing'); bannerT = 0; for (const id of ['banner', 'boss', 'mission']) show(id, false); for (const b of bubbles) b.hidden = true; },

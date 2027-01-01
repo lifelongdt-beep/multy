@@ -14,7 +14,7 @@ export const EFFECTS = { line: 'Outlines', shadow: 'Shadows', sunlight: 'Sunligh
 export const SKINS = { toy: 'Toy', real: 'Realistic' };
 /** 말풍선 */
 export const SAY = {
-  help: 'Help!', teacher: 'Come here! 💛', hurt: 'Walk me to the nurse 🩹', wait: 'Wait for me!', near: 'Almost there!', ouch: 'Ouch!', rest: 'I need a rest…', healed: 'Thank you! 💛', thanks: 'Thanks! 💛', visit: 'For you! 🎁',
+  help: 'Help!', teacher: 'Come here! 💛', hurt: 'To the nurse! 🩹', wait: 'Wait for me!', near: 'Almost there!', ouch: 'Ouch!', rest: 'I need a rest…', healed: 'Thank you! 💛', thanks: 'Thanks! 💛', visit: 'For you! 🎁',
 };
 export const UI = {
   play: 'PLAY', loading: 'Loading', first: 'Every run becomes an ally.', overtime: 'OVERTIME', stay: 'Stay close!',

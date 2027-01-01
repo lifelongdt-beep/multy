@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIG } from './surface.js';
 import { tag } from './sculpt.js';
+import { face } from './faces.js';
 
 const col = new Color();
 /** 부품 하나: 크기 → 회전 → 위치 순으로 놓는다. m: 재질 이름(사실적 스킨에서 쓰임), rig: 관절 */
@@ -131,39 +132,39 @@ function person(o) {
   return build(
     [-1, 1].map((k) => [part(pill(0.17, 0.2), o.bottom, [k * 0.22, 0.56, 0], thigh(k)), part(pill(0.155, 0.16), o.bottom, [k * 0.22, 0.3, 0], shin(k))]),
     [-1, 1].map((k) => part(ball(8, 6), o.shoe || '#3a3350', [k * 0.22, 0.12, 0.08], { s: [0.19, 0.12, 0.27], ...shin(k) })),
-    part(pill(0.4, 0.3), o.top, [0, 1.02, 0], { s: [1, 1, 0.85], ...chest }),
+    part(pill(0.4, 0.22), o.top, [0, 1.06, 0], { s: [1, 1, 0.85], ...chest }), part(ball(14, 8), o.bottom, [0, 0.72, 0], { s: [0.385, 0.25, 0.34], rig: () => [RIG.none, 0.3, 0] }),
     [-1, 1].map((k) => [part(pill(0.13, 0.2), o.top, [k * 0.49, 1.08, 0.03], { r: [0, 0, k * 0.5], ...upper(k) }), part(pill(0.115, 0.16), o.top, [k * 0.58, 0.87, 0.05], { r: [0, 0, k * 0.15], ...fore(k) })]),
     [-1, 1].map((k) => part(ball(8, 6), skin, [k * 0.6, 0.71, 0.07], { s: 0.13, ...fore(k) })),
     withRig(head, [
       part(ball(14, 10), skin, [0, 1.95, 0], { s: [0.68, 0.64, 0.62] }),
       part(ball(14, 9), o.hair, [0, 2.12, -0.1], { s: [0.74, 0.62, 0.66] }),
-      o.old ? shutEyes(0.25, 1.92, 0.6, 0.09) : eyes(0.25, 1.9, 0.58, 0.1),
-      cheeks(0.42, 1.76, 0.5, 0.1), mouth(1.74, 0.59, 0.08, !!o.worry), o.head || [],
+      o.head || [],
     ]),
+    face({ at: (x, y) => 0.62 * Math.sqrt(Math.max(0.05, 1 - (x / 0.68) ** 2 - ((y - 1.95) / 0.64) ** 2)), u: 0.66, ey: 1.86, neck: [0, 1.4, 0], skin, iris: o.iris, brow: o.hair, lash: o.lash }),
     o.extra || [],
   );
 }
-const bangs = (c) => [-0.3, 0, 0.3].map((x) => part(ball(8, 6), c, [x, 2.3, 0.42], { s: [0.24, 0.16, 0.2], r: [0, 0, -x] }));
-const friendLook = { hair: '#26304f', top: '#ffb52e', bottom: '#3c7d6b' };
+const bangs = (c) => [-0.3, 0, 0.3].map((x) => part(ball(8, 6), c, [x, 2.36, 0.42], { s: [0.25, 0.16, 0.2], r: [0, 0, -x] }));
+const friendLook = { hair: '#26304f', iris: '#3f63a8', top: '#ffb52e', bottom: '#3c7d6b' };
 const cross = (x, y, z, l, c) => [part(box(l, l * 0.32, 0.05, 0.02), c, [x, y, z]), part(box(l * 0.32, l, 0.05, 0.02), c, [x, y, z + 0.005])];
 export const PERSON = {
   /** 나(그리고 에코): 책가방 멘 학생 */
-  kid: () => person({ hair: '#3b2a24', top: '#3f7bff', bottom: '#2c3566', shoe: '#ffffff',
-    head: [bangs('#3b2a24'), part(ball(16, 8), '#ffd34d', [0, 2.52, -0.16], { s: [0.62, 0.3, 0.56] }), part(box(0.66, 0.07, 0.3, 0.03), '#ffb52e', [0, 2.54, 0.42], { r: [-0.25, 0, 0] })],
+  kid: () => person({ hair: '#5a3a28', iris: '#8a5226', top: '#3f7bff', bottom: '#2c3566', shoe: '#ffffff',
+    head: [bangs('#5a3a28'), part(ball(16, 8), '#ffd34d', [0, 2.52, -0.16], { s: [0.62, 0.3, 0.56] }), part(box(0.66, 0.07, 0.3, 0.03), '#ffb52e', [0, 2.54, 0.42], { r: [-0.25, 0, 0] })],
     extra: [withRig(pack, [part(box(0.72, 0.82, 0.4, 0.14), '#ff8a3c', [0, 1.14, -0.5]), part(box(0.5, 0.3, 0.14, 0.06), '#ffc15e', [0, 0.96, -0.72])]),
       [-1, 1].map((k) => part(box(0.1, 0.6, 0.1, 0.03), '#ff8a3c', [k * 0.24, 1.18, 0.33], chest))] }),
-  teacher: () => person({ hair: '#5a3a2a', top: '#2fa67a', bottom: '#41506b',
-    head: [bangs('#5a3a2a'), part(ball(10, 8), '#5a3a2a', [0, 2.72, -0.25], { s: 0.27 }), [-1, 1].map((k) => part(ring(0.17, 0.03), '#ffe7a0', [k * 0.25, 1.9, 0.66])), part(box(0.14, 0.03, 0.03, 0.01), '#ffe7a0', [0, 1.92, 0.7])],
+  teacher: () => person({ hair: '#5a3a2a', iris: '#3f7a52', lash: true, top: '#2fa67a', bottom: '#41506b',
+    head: [bangs('#5a3a2a'), part(ball(10, 8), '#5a3a2a', [0, 2.72, -0.25], { s: 0.27 }), [-1, 1].map((k) => part(ring(0.18, 0.022), '#ffe7a0', [k * 0.265, 1.86, 0.64], { r: [0, k * 0.3, 0] })), part(box(0.14, 0.03, 0.03, 0.01), '#ffe7a0', [0, 1.88, 0.68])],
     extra: [part(box(0.42, 0.54, 0.12, 0.03), '#ff6b8a', [0.55, 0.72, 0.2], { r: [0, -0.3, -0.1], ...fore(1) })] }),
   /** 보건 선생님: 흰 가운과 초록 십자 */
-  nurse: () => person({ hair: '#4d3326', top: '#ffffff', bottom: '#8fc9cf', shoe: '#ffffff',
+  nurse: () => person({ hair: '#4d3326', iris: '#4f7f8c', lash: true, top: '#ffffff', bottom: '#8fc9cf', shoe: '#ffffff',
     head: [bangs('#4d3326'), part(box(0.66, 0.26, 0.3, 0.08), '#ffffff', [0, 2.72, 0.02]), cross(0, 2.72, 0.18, 0.2, '#22b573')],
     extra: [withRig(chest, cross(0.14, 1.16, 0.34, 0.24, '#22b573'))] }),
-  child: () => person({ hair: '#7a4a2c', top: '#ff8fb8', bottom: '#ff8fb8', worry: true, head: [bangs('#7a4a2c'), [-1, 1].map((k) => part(ball(9, 7), '#7a4a2c', [k * 0.82, 2.05, -0.1], { s: [0.2, 0.32, 0.2] })), [-1, 1].map((k) => part(ball(6, 5), '#ffe066', [k * 0.72, 2.26, 0], { s: 0.12 }))] }),
-  elder: () => person({ old: true, hair: '#e6e6ee', top: '#9a7bd0', bottom: '#6b6480', head: [part(ball(10, 8), '#e6e6ee', [0, 2.7, -0.2], { s: 0.24 })], extra: [part(ball(12, 9), '#d9534a', [0, 0.95, 0.62], { s: [0.48, 0.36, 0.34], ...chest }), part(ball(8, 6), '#f2d8a0', [0, 1.3, 0.62], { s: [0.16, 0.14, 0.12], ...chest })] }),
+  child: () => person({ hair: '#7a4a2c', iris: '#a0562c', lash: true, top: '#ff8fb8', bottom: '#ff8fb8', head: [bangs('#7a4a2c'), [-1, 1].map((k) => part(ball(9, 7), '#7a4a2c', [k * 0.82, 2.05, -0.1], { s: [0.2, 0.32, 0.2] })), [-1, 1].map((k) => part(ball(6, 5), '#ffe066', [k * 0.72, 2.26, 0], { s: 0.12 }))] }),
+  elder: () => person({ hair: '#e6e6ee', iris: '#6a5a78', top: '#9a7bd0', bottom: '#6b6480', head: [part(ball(10, 8), '#e6e6ee', [0, 2.7, -0.2], { s: 0.24 })], extra: [part(ball(12, 9), '#d9534a', [0, 0.95, 0.62], { s: [0.48, 0.36, 0.34], ...chest }), part(ball(8, 6), '#f2d8a0', [0, 1.3, 0.62], { s: [0.16, 0.14, 0.12], ...chest })] }),
   friend: () => person({ ...friendLook, head: [bangs('#26304f')] }),
   /** 다리를 다친 친구: 머리와 무릎에 붕대, 목발 */
-  hurt: () => person({ ...friendLook, worry: true,
+  hurt: () => person({ ...friendLook,
     head: [bangs('#26304f'), part(ring(0.69, 0.08), '#ffffff', [0, 2.3, -0.04], { r: [Math.PI / 2, 0, 0] }), part(box(0.16, 0.12, 0.05, 0.02), '#ff6b6b', [-0.24, 2.32, 0.66])],
     extra: [[0, 1].map((i) => part(ring(0.18, 0.05), '#ffffff', [-0.22, 0.42 - i * 0.09, 0], { r: [Math.PI / 2, 0, 0], ...shin(-1) })),
       part(cyl(0.05, 0.05, 1.05, 8), '#c98a4b', [-0.78, 0.62, 0.1], upper(-1)), part(box(0.14, 0.1, 0.34, 0.04), '#6b4a3a', [-0.78, 1.18, 0.1], upper(-1)), part(cyl(0.08, 0.09, 0.1, 8), '#4a4050', [-0.78, 0.07, 0.1], upper(-1))] }),

@@ -1,7 +1,8 @@
 /* 재질과 관절. 모든 캐릭터·교실이 같은 셰이더를 쓰고, 점마다 적어 둔 값으로 천·피부·나무·금속을 구분한다.
  *  aSurf = 거칠기, 금속, 보풀, 살결 투과   aTex = 결 번호, 결 크기, 결 깊이, 색 얼룩
  *  aRig  = 관절 번호, 윗관절 비율, 아랫관절 비율, 구석 음영   aPivA/aPivB = 윗관절/아랫관절 자리
- *  aWalk(개체마다) = 걸음 위상, 걸음 크기, 몸짓 번호, 몸짓 세기 */
+ *          (머리 관절은 aPivB = 보이는 표정들, 눈높이, 깜빡임 여부: faces.js)
+ *  aWalk(개체마다) = 걸음 위상, 걸음 크기, 몸짓+표정+눈 감은 정도(faces.js의 poseCode), 몸짓 세기 */
 import { BackSide, Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3 } from 'three';
 
 import { FLY, RUN } from './motion.js';
@@ -99,7 +100,7 @@ const RIG_GLSL = `
   }
   /* 걸음: 다리는 앞으로 나갈 때만 무릎을 굽히고, 팔은 반대쪽 다리와 함께 흔들린다 */
   void pose(inout vec3 p, inout vec3 n) {
-    float id = aRig.x, ph = aWalk.x, A = aWalk.y, kind = aWalk.z, k = aWalk.w;
+    int code = int(aWalk.z + 0.5), face = (code >> 3) & 15; float id = aRig.x, ph = aWalk.x, A = aWalk.y, kind = float(code & 7), k = aWalk.w, shut = float(code >> 7) * 0.125;
     bool limp = kind > 1.5 && kind < 2.5;
     if (id > 0.5 && id < 2.5) {
       bool right = id > 1.5;
@@ -121,6 +122,10 @@ const RIG_GLSL = `
       p = aPivA + rz(p - aPivA, side * out_ * aRig.y); n = rz(n, side * out_ * aRig.y);
       float tw = -0.16 * A * sin(ph); p = ry(p, tw); n = ry(n, tw);
     } else if (id > 4.5 && id < 5.5) {
+      if (aPivB.x > 0.5) {   // 얼굴: 지금 표정이 아닌 조각은 머리 속 한 점으로 접어 숨긴다
+        if (((int(aPivB.x + 0.5) >> face) & 1) == 0) { p = aPivA; return; }
+        p.y = mix(p.y, aPivB.y, 0.86 * shut * aPivB.z);
+      }
       float nod = -0.06 * A * cos(2.0 * ph) + 0.03 * sin(uTime * 1.3 + ph) * (1.0 - A), turn = 0.12 * sin(uTime * 0.7 + ph) * max(0.0, 1.0 - 2.0 * A);
       if (kind > 2.5 && kind < 3.5) nod += 0.45 * k;
       p = aPivA + ry(rx(p - aPivA, nod * aRig.y), turn * aRig.y); n = ry(rx(n, nod * aRig.y), turn * aRig.y);
@@ -148,10 +153,10 @@ const SUN_GLSL = `
 const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
 if (!BEGIN_LIGHT.includes('sunAmount')) throw new Error('three.js 조명 코드가 바뀌어 햇살을 넣지 못했어요');
 
-/** 조각·교실 공용 재질. rig: 관절 사용, fur: 털 겹(0~1) */
-export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, ...opts } = {}) {
+/** 조각·교실 공용 재질. rig: 관절 사용, shell: 털 겹(0~1), fill: 보는 쪽에서 얼굴을 밝혀 주는 빛 */
+export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, fill = 0, ...opts } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, ...opts });
-  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 } };
+  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 }, uFill: { value: fill } };
   m.userData.own = own;
   if (shell !== null) m.alphaToCoverage = true;
   m.onBeforeCompile = (sh) => {
@@ -171,7 +176,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
         #endif
         vWorld = (modelMatrix * wp).xyz;`);
     sh.fragmentShader = `precision highp sampler2DArray;
-      uniform float uRim; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
+      uniform float uRim; uniform float uFill; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
       varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;
       ${SUN_GLSL}
       /* 세 방향에서 결을 입힌다. slope에는 표면의 기울기를 담는다 */
@@ -213,6 +218,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
             reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.25) * vSurf.z * pow(1.0 - ndv, 2.5) * (0.35 + 0.4 * saturate(ndl + 0.3)) * occ;
           }
         #endif
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * uFill * mix(0.12, 1.0, uReal) * ndv * (0.5 + 0.5 * occ);
         reflectedLight.indirectDiffuse += uRimColor * uRim * uRimOn * pow(1.0 - ndv, 3.0) * (0.45 + 0.55 * saturate(normal.y + 0.4));`);
   };
   m.customProgramCacheKey = () => `surface-${rig}-${shell !== null}`;

@@ -32,7 +32,7 @@ function check(g, limit, floor = true) {
 const walks = (joints, name) => { for (const j of ['legL', 'legR', 'armL', 'armR', 'head']) assert.ok(joints.has(RIG[j]), `${name}: ${j} 관절`); };
 for (const [group, set] of Object.entries({ ENEMY, PERSON, ITEM })) for (const k of Object.keys(set)) {
   test(`장난감 ${group}.${k}: 가볍고, 재질과 관절이 있고, 바닥 위에 있다`, () => {
-    const joints = check(set[k](), k === 'boss' ? 4500 : group === 'PERSON' ? 2900 : 1600, group !== 'ITEM');
+    const joints = check(set[k](), k === 'boss' ? 4500 : group === 'PERSON' ? 4700 : 1600, group !== 'ITEM');
     if (group === 'PERSON') walks(joints, k);
   });
 }

@@ -151,10 +151,14 @@ export function assemble(parts, { reach = 0.3, ground = true } = {}) {
   const out = mergeGeometries(list); if (!out) throw new Error('조각을 합치지 못함');
   return out;
 }
-/** 머리처럼 한 관절에 붙은 부분만 키운다 */
-export function enlarge(g, joint, [cx, cy, cz], k) {
-  const p = g.getAttribute('position'), r = g.getAttribute('aRig');
-  for (let i = 0; i < p.count; i++) if (r.getX(i) === joint) p.setXYZ(i, cx + (p.getX(i) - cx) * k, cy + (p.getY(i) - cy) * k, cz + (p.getZ(i) - cz) * k);
+/** 귀여운 비율: 목(neck) 위의 머리는 k배로 키우고, 몸은 wide·tall배로 통통하고 짧게. drop: 머리를 어깨에 내려 앉히는 정도 */
+export function chibi(g, neck, { k, wide, tall, drop }) {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), r = g.getAttribute('aRig'), A = g.getAttribute('aPivA'), B = g.getAttribute('aPivB'), base = neck * tall - drop, up = (y) => base + (y - neck) * k;
+  for (let i = 0; i < p.count; i++) {
+    if (r.getX(i) === RIG.head) { p.setXYZ(i, p.getX(i) * k, up(p.getY(i)), p.getZ(i) * k); A.setXYZ(i, A.getX(i) * k, up(A.getY(i)), A.getZ(i) * k); if (B.getX(i) > 0) B.setY(i, up(B.getY(i))); continue; }
+    for (const a of [p, A, B]) a.setXYZ(i, a.getX(i) * wide, a.getY(i) * tall, a.getZ(i) * wide);
+    const x = n.getX(i) / wide, y = n.getY(i) / tall, z = n.getZ(i) / wide, l = sqrt(x * x + y * y + z * z) || 1; n.setXYZ(i, x / l, y / l, z / l);
+  }
   return g;
 }
 /** 털이 나는 면만 골라낸 모형 (없으면 null) */
