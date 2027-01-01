@@ -14,6 +14,7 @@ import { echoFace, heroFace, hurtFace, idle, Mood, rescueFace, show, teach } fro
 import { FLOATS, FORM, FORM_IDS } from './forms.js';
 import { LEG_LENGTH, REAL_ENEMY, REAL_PERSON } from './real.js';
 import { TEACHER } from './rules.js';
+import { Sparks } from './sparks.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
 const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.7, 0.85, 0.85), tint = new Color();
@@ -55,6 +56,7 @@ export class View {
     this.contact = new Decals(scene, 400, { height: 0.5, order: 1 });       // 발밑 어둠 (구석 음영 스위치)
     this.floor = new Decals(scene, 260, { height: 0.8, order: 2 });
     this.danger = new Decals(scene, 40, { height: 1, order: 8, onTop: true });
+    this.sparks = new Sparks(scene);
     this.enemy = {}; for (const t in ENEMY) this.enemy[t] = pool(ENEMY[t](), m.toy, t === 'boss' ? 2 : 260, { shadow: true, line: LINE.foe });
     this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), m.person, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
     this.ally = {}; this.form = FORM_IDS[0];   // 에코의 상징물: 모두 지금 고른 모습(form) 하나로 나온다. 모양은 처음 쓸 때 만든다
@@ -84,7 +86,7 @@ export class View {
 
   reset() {
     this.seen = new WeakMap(); this.particles = []; this.waves = []; this.ghost = null; this.shake = 0; this.cheer = this.ouch = this.treat = 0; this.moods = {};
-    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0;
+    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0; this.sparks.clear(); this.glows = [];
   }
 
   burst(x, y, color, n, power = 1, kind = 'cube') {
@@ -95,21 +97,25 @@ export class View {
     }
   }
 
+  /** 발밑에서 번지는 빛. 캐릭터 색을 덮지 않도록 바닥에만 깐다 */
+  glow(x, y, r, c, a, max = 22) { if (this.sparks.on) this.glows.push({ x, y, r, c, a, max, t: 0 }); }
+
   /** 규칙이 알린 사건 중 눈에 보이는 것 */
   event(ev, sim) {
+    const sp = this.sparks, me = sim.player;
     switch (ev.k) {
       case 'kill':
-        if (ev.type === 'boss') { this.ghost = { x: ev.x, y: ev.y, r: ev.r, t: 0 }; this.shake = 10; } else this.burst(ev.x, ev.y, BURST[ev.type] || '#ffffff', 7);
+        if (ev.type === 'boss') { this.ghost = { x: ev.x, y: ev.y, r: ev.r, t: 0 }; this.shake = 10; } else { const c = BURST[ev.type] || '#ffffff'; this.burst(ev.x, ev.y, c, 7); this.glow(ev.x, ev.y, ev.r * 2.6, c, 0.6, 14); sp.burst(ev.x, ev.y, 14, 8, 3.2, c, 1.8); }
         break;
-      case 'hurt': this.shake = Math.max(this.shake, 6); this.ouch = 34; break;
-      case 'nova': this.waves.push({ x: sim.player.x, y: sim.player.y, r: EchoSim.derive(sim.player.stats, sim.bonus).novaR, t: 0, c: '#ffd34d' }); break;
+      case 'hurt': this.shake = Math.max(this.shake, 6); this.ouch = 34; this.glow(me.x, me.y, 64, '#ff3d55', 0.75); sp.burst(me.x, me.y, 30, 12, 4, '#ff6a7d', 2); break;
+      case 'nova': this.waves.push({ x: sim.player.x, y: sim.player.y, r: EchoSim.derive(sim.player.stats, sim.bonus).novaR, t: 0, c: '#ffd34d' }); this.glow(me.x, me.y, 120, '#ffc933', 0.7); sp.burst(me.x, me.y, 16, 30, 6.5, '#ffd34d', 2.2, 2.8); break;
       case 'boss': case 'phase': this.shake = Math.max(this.shake, 8); break;
-      case 'dropHit': this.shake = Math.max(this.shake, 4); this.burst(ev.x, ev.y, '#ff6a4d', 14, 1.2); this.waves.push({ x: ev.x, y: ev.y, r: TUNING.dropR * 1.5, t: 0, c: '#ff8a5c' }); break;
+      case 'dropHit': this.shake = Math.max(this.shake, 7); this.glow(ev.x, ev.y, 95, '#ff7a2e', 0.85); sp.burst(ev.x, ev.y, 8, 26, 6, '#ffae52', 2.4, 2.8); this.burst(ev.x, ev.y, '#ff6a4d', 14, 1.2); this.waves.push({ x: ev.x, y: ev.y, r: TUNING.dropR * 1.5, t: 0, c: '#ff8a5c' }); break;
       case 'warm': this.waves.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, c: '#ffb3d4' }); break;
-      case 'helped': this.cheer = 50; this.burst(ev.x, ev.y, '#ff6fa3', 8, 0.9, 'heart'); break;
-      case 'gotItem': case 'synergy': this.treat = 70; break;
+      case 'helped': this.cheer = 50; this.glow(ev.x, ev.y, 70, '#ff8fc0', 0.7); this.burst(ev.x, ev.y, '#ff6fa3', 8, 0.9, 'heart'); break;
+      case 'gotItem': case 'synergy': this.treat = 70; this.glow(me.x, me.y, 70, '#ffcf3d', 0.8); sp.burst(me.x, me.y, 30, 16, 3.6, '#ffe066', 2); break;
       case 'drink': case 'heal': this.treat = 50; this.burst(sim.player.x, sim.player.y, '#7dffb2', 8, 0.7); break;
-      case 'levelup': this.waves.push({ x: sim.player.x, y: sim.player.y, r: 46, t: 0, c: '#7dffb2' }); break;
+      case 'levelup': this.waves.push({ x: sim.player.x, y: sim.player.y, r: 46, t: 0, c: '#7dffb2' }); this.glow(me.x, me.y, 80, '#3dffa0', 0.7); sp.pillar(me.x - 26, me.y, 9, 95, '#5dffa0', 0.9); sp.pillar(me.x + 26, me.y, 9, 95, '#5dffa0', 0.9); sp.burst(me.x, me.y, 10, 18, 3.4, '#9dffc8', 2); break;
       case 'deed':
         if (ev.what === 'escortStart') this.escort = { t: 0, from: ev.x };
         if (ev.what === 'escortDone') { const a = sim.allies[sim.allies.length - 1]; if (a) this.healed.add(a); }
@@ -167,7 +173,7 @@ export class View {
   sync(sim, now, dt, stage = false) {
     this.now = now; this.dt = dt;
     for (const p of this.pools) p.begin();
-    for (const d of [this.contact, this.floor, this.danger]) d.begin();
+    for (const d of [this.contact, this.floor, this.danger, this.sparks]) d.begin();
     this.talk.length = 0; shared.uTime.value = (now / 1000) % 1000; this.room.air.tick(now);
     const p = sim.player, toPlayer = (x, y) => Math.atan2(p.x - x, p.y - y), fl = this.floor, add = (k, x, y, h, s, ...r) => this.item[k].add(toWorld(x, y, h), s * S, ...r);
 
@@ -253,20 +259,22 @@ export class View {
 
     // 구슬·회복 아이템·공격
     for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else add('gem', g.x, g.y, 7 + bob, 5.6 + Math.min(3, g.v * 0.5), now / 500 + g.y); }
-    for (const b of sim.bullets) { const e = b.owner === 'echo'; this.bullet.add(toWorld(b.x, b.y, 15), (e ? 4 : 5.5 + (b.crit ? 2 : 0)) * S, Math.atan2(b.vx, b.vy), 0, now / 90, e ? ECHO : b.crit ? CRIT : BULLET[b.tier % BULLET.length]); }
+    for (const b of sim.bullets) { const e = b.owner === 'echo', c = e ? ECHO : b.crit ? CRIT : BULLET[b.tier % BULLET.length]; this.sparks.add(b.x - b.vx * 3, b.y - b.vy * 3, 15, e ? 4 : b.crit ? 8 : 6, c, e ? 0.8 : 1.8, b.vx * 3.8, b.vy * 3.8); this.bullet.add(toWorld(b.x, b.y, 15), (e ? 4 : 5.5 + (b.crit ? 2 : 0)) * S, Math.atan2(b.vx, b.vy), 0, now / 90, c); }
     for (const o of sim.orbs) { const e = o.owner === 'echo'; this.item.orb.add(toWorld(o.x, o.y, 15), (e ? 4.5 : 7) * S, -o.ang, 0, 0, e ? ECHO : WHITE); }
     const red = tint.set('#ff3d55');
-    for (const b of sim.ebullets) { const q = toWorld(b.x, b.y, 12); this.shotOut.add(q, (b.r + 3.2) * S, 0, 0, 0, red); this.shotIn.add(q, (b.r - 0.6) * S); this.danger.ring(b.x, b.y, b.r + 1, 2, '#ff3d55', 0.4); }
+    for (const b of sim.ebullets) { const q = toWorld(b.x, b.y, 12); this.shotOut.add(q, (b.r + 3.2) * S, 0, 0, 0, red); this.shotIn.add(q, (b.r - 0.6) * S); this.danger.ring(b.x, b.y, b.r + 1, 2, '#ff3d55', 0.4); this.sparks.add(b.x, b.y, 12, b.r * 2.7, '#ff3d55', 0.55); }
 
     // 위험 예고: 짜증 폭탄
     for (const h of sim.hazards) if (h.kind === 'drop') {
       if (h.state === 'warn') { const k = clamp(h.t / h.warn, 0, 1); this.danger.ring(h.x, h.y, h.r, 3, '#ff3b4e', 1, 1, 0.2); this.danger.ring(h.x, h.y, h.r * k, 2, '#ff3b4e', 0.75, 1, 0.5); this.contact.blob(h.x, h.y, 8 + 14 * k, '#14100f', 0.12 + 0.33 * k);
         // 먼저 빨간 원과 그림자만. 그다음 화면 위쪽 바깥에서 들어와 점점 빠르게 떨어진다 (가까이 지날 때 너무 커 보이지 않게 작게 시작)
-        const f = (k - FALL) / (1 - FALL), up = 1 - f * (0.35 + 0.65 * f); if (f > 0) add('anger', h.x, h.y, 14 + (this.sky(h.y) + 14) * up, 13 * (1 - 0.5 * up), now / 120, 0, now / 200); }
+        const f = (k - FALL) / (1 - FALL), up = 1 - f * (0.35 + 0.65 * f); if (f > 0) add('anger', h.x, h.y, 14 + (this.sky(h.y) + 14) * up, 13 * (1 - 0.5 * up), now / 120, 0, now / 200), this.sparks.add(h.x, h.y, 14 + (this.sky(h.y) + 14) * up + 60 * f, 15 * f, '#ff7a3d', 1.2 * f, 0, 0, -60 * f); }
       else { const k = h.t / 18; this.danger.ring(h.x, h.y, h.r * (1 + k * 0.3), 6, '#ff8a5c', 1 - k, 1, 0.5); }
     }
 
     for (const f of sim.fx) if (FX[f.kind]) FX[f.kind](fl, f);
+    for (const g of this.glows) { g.t += dt; const k = clamp(1 - g.t / g.max, 0, 1); this.contact.blob(g.x, g.y, g.r * (1.15 - 0.5 * k), g.c, g.a * k); }
+    this.glows = this.glows.filter((g) => g.t < g.max);
     for (const w of this.waves) { w.t += dt; const k = w.t / 30; if (k < 1) fl.ring(w.x, w.y, w.r * (0.15 + 0.85 * k), 7 * (1 - k) + 1, w.c, 1 - k, 1, 0.12); }
     this.waves = this.waves.filter((w) => w.t < 30);
     for (const q of this.particles) {
@@ -278,6 +286,6 @@ export class View {
     this.shake = Math.max(0, this.shake - 0.45 * dt);
 
     for (const q of this.pools) q.end();
-    for (const q of [this.contact, this.floor, this.danger]) q.end();
+    this.sparks.tick(dt); for (const q of [this.contact, this.floor, this.danger, this.sparks]) q.end();
   }
 }

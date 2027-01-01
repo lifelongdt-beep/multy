@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import EchoSim from '../../src/sim.js';
 
-const { W, H } = EchoSim;
+export const { W, H } = EchoSim;
 export const S = 1 / 20;                 // 게임 좌표 20 = 3D 1칸
 const TILT = 58 * Math.PI / 180;         // 바닥에서 올려 잰 카메라 각도
 

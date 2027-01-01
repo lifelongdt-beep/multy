@@ -117,7 +117,7 @@ function start() {
     const ms = Math.max(0, t - last); last = t; if (lost) return;
     const dt = Math.min(6, ms / (1000 / 60)); meter(ms);
     if (state === 'play') {
-      now += ms; const next = scaler.frame(ms); if (next !== null) resize();
+      now += ms; const next = scaler.frame(ms); if (next !== null) { if (next < cap * 0.75) gfx.relax(); resize(); }
       if (!sim.over) {
         acc += Math.min(100, ms) * (slow > 0 ? 0.3 : 1);
         while (acc >= 1000 / TICK && !sim.over) { acc -= 1000 / TICK; sim.step(input.read()); events(); }
@@ -130,7 +130,7 @@ function start() {
     else if (options) view.sync(sim, now, 0);   // 멈춘 장면에도 외곽선·털 스위치가 바로 보이게
     const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다
     camera.position.set(base.p.x + (Math.random() - 0.5) * k, base.p.y + (Math.random() - 0.5) * k, base.p.z);
-    gfx.render();
+    gfx.render(k ? view.shake : 0);
   }
 
   hud.switches(gfx, () => saveLook(storage, { skin: want, flags: gfx.flags })); hud.skins(skin); skin(want);

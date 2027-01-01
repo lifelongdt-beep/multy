@@ -1,6 +1,7 @@
 /* 바닥 표시(고리·원·진행 막대)를 한 번에 그리는 묶음. 조명과 안개의 영향을 받지 않는다 */
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial } from 'three';
 import { S, toWorld } from './coords.js';
+import { NO_MIRROR } from './mirror.js';
 
 const M = new Matrix4(), C = new Color();
 const vertexShader = `
@@ -35,7 +36,7 @@ export class Decals {
     this.shape = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage);
     geo.setAttribute('aColor', this.color); geo.setAttribute('aShape', this.shape);
     this.mesh = new InstancedMesh(geo, new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: !onTop }), cap);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.count = 0; this.cap = cap; this.height = height; parent.add(this.mesh);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.count = 0; this.mesh.layers.set(NO_MIRROR); this.cap = cap; this.height = height; parent.add(this.mesh);
   }
   begin() { this.mesh.count = 0; }
   _put(x, y, rx, rz, color, alpha, a, b, c, d) {

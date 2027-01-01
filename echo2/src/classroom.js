@@ -2,6 +2,7 @@
 import { AdditiveBlending, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial } from 'three';
 import EchoSim from '../../src/sim.js';
 import { S } from './coords.js';
+import { createMirror, NO_MIRROR } from './mirror.js';
 import { box, build, cyl, ball, part } from './models.js';
 import { SUN } from './surface.js';
 
@@ -68,7 +69,7 @@ function sunshine() {
     const x0 = a * 2.15 - 1.9, x1 = a * 2.15 + 1.9;
     for (const z of [-1.5, 0, 1.5]) {   // 얇은 빛 커튼을 세 겹 겹친다
       const [ax, az] = turn(x0, z + id * 9.6), [bx, bz] = turn(x1, z + id * 9.6), ux = L.x / L.y * up, uz = L.z / L.y * up, v = [[ax, 0, az, 1], [bx, 0, bz, 1], [bx + ux, up, bz + uz, 0], [ax + ux, up, az + uz, 0]];
-      for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(v[i][0], v[i][1], v[i][2]); const k = v[i][3] * 0.02; col.push(k, k * 0.86, k * 0.6); }
+      for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(v[i][0], v[i][1], v[i][2]); const k = v[i][3] * 0.032; col.push(k, k * 0.86, k * 0.6); }
     }
   }
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3));
@@ -86,8 +87,9 @@ function sunshine() {
 
 export function createClassroom(material) {
   const g = new Group(), ao = new Group();
-  for (const [geo, cast] of [[floor(), false], [walls(), false], [furniture(), true]]) { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = cast; g.add(m); }
+  for (const [geo, cast] of [[floor(), false], [walls(), false], [furniture(), true]]) { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = cast; if (!cast) m.layers.set(NO_MIRROR); g.add(m); }
   ao.add(shade(SIDE * 2, 5, 0, BACK + 2.5, 'z'), shade(4, HH * 2 + 14, -SIDE + 2, 3, 'x'), shade(4, HH * 2 + 14, SIDE - 2, 3, 'x'));
-  const air = sunshine(); g.add(ao, air.group);
-  return { group: g, ao, air };
+  const air = sunshine(), mirror = createMirror(SIDE * 2, HH * 2 + 20, 4); for (const o of [...air.group.children, ...ao.children, mirror]) o.layers.set(NO_MIRROR);
+  g.add(ao, air.group, mirror);
+  return { group: g, ao, air, mirror };
 }

@@ -152,7 +152,8 @@ async function optionSizes() {
       const r = await p.evaluate(() => { const g = __echo2, b = document.querySelector('#settings').getBoundingClientRect(); return { box: [b.left, b.top, b.right, b.bottom], field: [[0, 0], [360, 0], [360, 640], [0, 640], [180, 640]].map(([x, y]) => g.at(x, y, 0)), chips: [...document.querySelectorAll('.chip')].map((c) => [c.offsetWidth, c.offsetHeight, c.querySelector('small').scrollWidth]) }; }), [l, t, rr, bt] = r.box;
       assert.ok(l >= 0 && t >= 0 && rr <= w && bt <= h && (rr - l) * (bt - t) < w * h * 0.28, JSON.stringify(r.box));
       for (const q of r.field) assert.ok(!(q.x > l + 8 && q.x < rr - 8 && q.y > t + 2 && q.y < bt), `옵션이 경기장을 가림 ${JSON.stringify(r)}`);
-      assert.equal(r.chips.length, 10); assert.ok(await p.isDisabled('[data-fx="fur"]'), '장난감 그림에는 털이 없다'); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
+      assert.ok(await p.evaluate(() => { const b = document.querySelector('#settings').getBoundingClientRect(); return [...document.querySelectorAll('#settings button')].every((x) => { const q = x.getBoundingClientRect(); return q.left >= b.left && q.right <= b.right && x.scrollWidth <= x.clientWidth; }); }), '단추가 옵션 막대 밖으로 나감');
+      assert.equal(r.chips.length, 13); assert.ok(await p.isDisabled('[data-fx="fur"]'), '장난감 그림에는 털이 없다'); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
     };
     await p.click('#gear'); await p.waitForFunction(() => Object.values(__echo2.view.enemy).filter((e) => e.mesh.count).length >= 4);   // 시작 화면에서도 적이 함께 보인다
     await check(); await p.click('#closeset'); assert.ok(await p.isVisible('#play')); assert.equal(await before(), home); await p.waitForFunction(() => Object.values(__echo2.view.enemy).every((e) => !e.mesh.count));

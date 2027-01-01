@@ -195,7 +195,8 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
         return a.rg * w.x + b.rg * w.y + c.rg * w.z;
       }\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float occ = mix(1.0, vOcc, uAo), sunAmount = mix(1.0, mix(0.86, 1.28, windowLight(vWorld)), uSunlight);
+        float occ = mix(1.0, vOcc, uAo);   // 창가 햇살: 드는 곳은 따뜻하고 밝게, 그 밖은 살짝 서늘하게. 캐릭터는 제 색이 남도록 약하게
+        vec3 sunAmount = mix(vec3(1.0), mix(vec3(0.8, 0.84, 0.93), vec3(1.66, 1.42, 1.08), windowLight(vWorld)), uSunlight * ${rig ? '0.4' : '1.0'});
         vec2 det = vec2(0.5); vec3 triW = vec3(0.0), slope = vec3(0.0), slope2;
         if (uReal > 0.5) {
           triW = pow(abs(normalize(vRestN)), vec3(4.0)); triW /= triW.x + triW.y + triW.z;

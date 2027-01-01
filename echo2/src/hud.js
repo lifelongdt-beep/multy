@@ -89,7 +89,7 @@ export function createHud({ onPick, input }) {
       const chip = (icon, name, tap) => { const b = el('button', 'chip'); b.type = 'button'; b.append(el('span', '', icon), el('small', '', name)); b.addEventListener('click', () => { tap(); paint(); onChange(); }); $('effects').append(b); return b; };
       const every = () => Object.values(gfx.flags).every(Boolean), press = (b, on) => b.setAttribute('aria-pressed', String(on));
       const list = Object.entries(EFFECTS).map(([k, [icon, name]]) => { const b = chip(icon, name, () => gfx.set(k, !gfx.flags[k])); b.dataset.fx = k; return b; });
-      const all = chip('✅', UI.all, () => { const on = !every(); for (const k of Object.keys(EFFECTS)) gfx.set(k, on); }); all.id = 'allfx';
+      const all = chip('✅', UI.all, () => { const on = !every(); for (const k of Object.keys(EFFECTS)) gfx.set(k, on); }); all.id = 'allfx'; $('closeset').before(all);
       const paint = () => { for (const b of list) press(b, gfx.flags[b.dataset.fx]); press(all, every()); }; paint();
     },
     text,

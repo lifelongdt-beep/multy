@@ -22,7 +22,10 @@ npm run test:browser   # 묶은 파일을 실제 브라우저에서 검사 (Play
 | `src/surface.js` | 천·피부·나무·금속 같은 재질과 팔다리 관절 |
 | `src/motion.js` | 걸은 거리에 맞춘 걸음걸이 |
 | `src/faces.js`, `src/mood.js` | 사람 얼굴의 열 가지 표정과, 언제 어떤 표정을 지을지 |
-| `src/graphics.js` | 빛과 효과 9가지, 효과별 스위치, 그림 스타일 바꾸기 (옵션 막대는 게임 화면을 가리지 않게 아래쪽에 놓고, 고르는 즉시 화면이 바뀐다) |
+| `src/sparks.js` | 총알 꼬리, 튀는 불꽃, 빛기둥 (Impact 스위치) |
+| `src/mirror.js` | 윤기 나는 바닥에 비친 모습 (Shine 스위치). 느린 기기에서는 저절로 꺼진다 |
+| `src/cinema.js` | 경기장 밖 흐림, 대비, 어두운 가장자리 (Cinema 스위치) |
+| `src/graphics.js` | 빛과 효과 12가지, 효과별 스위치, 그림 스타일 바꾸기 (옵션 막대는 게임 화면을 가리지 않게 아래쪽에 놓고, 고르는 즉시 화면이 바뀐다) |
 | `src/words.js` | 화면에 나오는 모든 말 (짧은 영어) |
 | `src/scaler.js` | 느려지면 해상도를 자동으로 낮춤 |
 | `src/input.js`, `src/hud.js` | 조작, 글자 화면 |
