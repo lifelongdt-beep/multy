@@ -54,7 +54,7 @@ export class View {
     this.danger = new Decals(scene, 40, { height: 1, order: 8, onTop: true });
     this.enemy = {}; for (const t in ENEMY) this.enemy[t] = pool(ENEMY[t](), m.toy, t === 'boss' ? 2 : 260, { shadow: true, line: LINE.foe });
     this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), m.person, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
-    this.ally = {}; this.forms = [];   // 에코의 상징물: 처음 쓸 때 만든다. forms[i] = i번째 에코의 모습
+    this.ally = {}; this.form = FORM_IDS[0];   // 에코의 상징물: 모두 지금 고른 모습(form) 하나로 나온다. 모양은 처음 쓸 때 만든다
     this.item = {};
     for (const k of ['milk', 'litter', 'pot', 'toy', 'gift']) this.item[k] = pool(ITEM[k](), m.toy, 12, { shadow: true });
     this.item.gem = pool(ITEM.gem(), m.shiny, 400);
@@ -119,11 +119,6 @@ export class View {
     pool.add(toWorld(x, y, g.h * size + h), PERSON_S[this.skin] * size, yaw, LEAN[this.skin], 0, color, [g.phase, g.amp, poseCode(pose, ...face), force], g.tilt);
     this.contact.blob(x, y, 15 * size, '#14100f', 0.6 * size);
   }
-  /** i번째 에코가 쓰는 상징물 묶음 */
-  _ally(i) {
-    const id = FORM[this.forms[i]] ? this.forms[i] : FORM_IDS[i % FORM_IDS.length];
-    return [this.ally[id] ||= this._pool(FORM[id](), this.materials.echo, 10, { order: 3, mask: this.materials.echoMask }), FLOATS.has(id)];
-  }
   /** 이름표마다 표정을 기억한다 */
   _face(id, want) { const m = this.moods[id] ||= new Mood(Object.keys(this.moods).length); return m.feel(want, this.now, this.dt); }
   /** 이름표마다 걸음을 기억한다 */
@@ -181,11 +176,12 @@ export class View {
     fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
-    // 에코: 사람이 아니라 저마다 다른 상징물. 얼굴이 늘 보이도록 가는 쪽으로 반쯤만 몸을 튼다
+    // 에코: 사람이 아니라 상징물. 얼굴이 늘 보이도록 가는 쪽으로 반쯤만 몸을 튼다
+    const ally = this.ally[this.form] ||= this._pool(FORM[this.form](), this.materials.echo, EchoSim.MAX_ECHOES, { order: 3, mask: this.materials.echoMask }), floats = FLOATS.has(this.form);
     sim.echoes.forEach((ec, i) => {
       if (!ec.alive || ec.down > 0) { if (this.echoPose[i]) this.echoPose[i].reset(); return; }
-      const g = (this.echoPose[i] ||= new Walker(ALLY_LEG, i)).step(ec.x, ec.y, dt), [pool, floats] = this._ally(i), bob = floats ? 7 + Math.sin(now / 400 + i * 1.7) * 2.5 : Math.abs(Math.sin(g.phase)) * 9 * g.amp;
-      pool.add(toWorld(ec.x, ec.y, bob), ALLY_S * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), Math.sin(g.yaw) * 0.9, -0.46, floats ? -Math.sin(g.yaw) * g.amp * 0.3 : 0, WHITE, [g.phase, floats ? 0 : g.amp, poseCode(0, ...this._face(`echo${i}`, echoFace(ec, i, this.cheer, now))), 0], 0);
+      const g = (this.echoPose[i] ||= new Walker(ALLY_LEG, i)).step(ec.x, ec.y, dt), bob = floats ? 7 + Math.sin(now / 400 + i * 1.7) * 2.5 : Math.abs(Math.sin(g.phase)) * 9 * g.amp;
+      ally.add(toWorld(ec.x, ec.y, bob), ALLY_S * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), Math.sin(g.yaw) * 0.9, -0.46, floats ? -Math.sin(g.yaw) * g.amp * 0.3 : 0, WHITE, [g.phase, floats ? 0 : g.amp, poseCode(0, ...this._face(`echo${i}`, echoFace(ec, i, this.cheer, now))), 0], 0);
       this.contact.blob(ec.x, ec.y, 13, '#14100f', 0.3); fl.ring(ec.x, ec.y, 15, 2, '#6fd6ff', 0.55);
     });
 

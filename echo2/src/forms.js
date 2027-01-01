@@ -1,4 +1,5 @@
 /* 에코(과거의 나)의 모습 20가지. 1편과 같은 상징물·같은 순서를 3D로 옮겼다 (사람은 나 하나뿐이라 헷갈리지 않는다).
+ * 1편처럼 한 번에 한 종류만 쓴다: 에코가 몇이든 모두 지금 고른 모습이고, 처음에는 기억 별뿐이다.
  * 크기 약속은 적과 같다: 반지름 약 1, 키 약 2, +z를 바라본다. 색은 1편처럼 은은한 잿빛에 부리·귀 안쪽만 살짝 물들인다. */
 import { ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { box, build, cyl, part } from './models.js';
@@ -112,13 +113,7 @@ export const FORM = {
   ufo: () => { const c = [0, 1.12, 0], r = [0.72, 0.84, 0.7], o = nod([0, 0.8, 0], 0.7); return build(egg(c, r, '#d7f4ff', { seg: [20, 14], m: 'glass', ...o }), face(c, r, { y: 1.42, dx: 0.26, e: 0.14, my: 0.24, pivot: [0, 0.8, 0], w: 0.7 }), egg([0, 0.78, 0], [1.3, 0.34, 1.3], SHADE, { seg: [32, 12], m: 'painted' }), part(new CylinderGeometry(0.92, 1.06, 0.14, 32), SOFT, [0, 1.02, 0], { m: 'painted' }), egg([0, 0.5, 0], [0.6, 0.2, 0.6], DARK, { m: 'steel' }),
     [...Array(10).keys()].map((i) => { const a = (i + 0.5) / 10 * PI * 2; return egg([sin(a) * 1.18, 0.84, cos(a) * 1.18], 0.11, i % 2 ? '#ffe873' : '#7fe9ff', { seg: [8, 6] }); }), part(cyl(0.03, 0.03, 0.26, 6), DARK, [0, 2.06, 0], o), egg([0, 2.22, 0], 0.1, '#ff9ab4', { seg: [8, 6], ...o })); },
 };
+/** 여는 순서. 첫 번째(기억 별)는 처음부터 가지고 있다 */
 export const FORM_IDS = Object.keys(FORM);
 /** 떠다니는 것들 (나머지는 걸어 다닌다) */
 export const FLOATS = new Set(['star', 'bird', 'firefly', 'whale', 'dragon', 'ufo']);
-/** 끝났을 때 어떤 동료가 되었는지 글 대신 보여 주는 그림 */
-export const FORM_ICON = { star: '⭐', bird: '🐦', robot: '🤖', firefly: '✨', chick: '🐤', cat: '🐱', puppy: '🐶', bunny: '🐰', hamster: '🐹', penguin: '🐧', bear: '🐻', owl: '🦉', squirrel: '🐿️', fox: '🦊', panda: '🐼', koala: '🐨', whale: '🐳', dino: '🦕', dragon: '🐲', ufo: '🛸' };
-/** run번째(0부터) 판의 에코 모습: 순서대로 하나씩, 이미 함께하는 모습은 건너뛴다 */
-export function nextForm(run, used = []) {
-  for (let i = 0; i < FORM_IDS.length; i++) { const id = FORM_IDS[(run + i) % FORM_IDS.length]; if (!used.includes(id)) return id; }
-  return FORM_IDS[run % FORM_IDS.length];
-}

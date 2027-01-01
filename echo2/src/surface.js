@@ -5,7 +5,7 @@
  *  aWalk(개체마다) = 걸음 위상, 걸음 크기, 몸짓+표정+눈 감은 정도(faces.js의 poseCode), 몸짓 세기 */
 import { BackSide, Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3 } from 'three';
 
-import { FLY, RUN } from './motion.js';
+import { FLY, RUN, STEADY } from './motion.js';
 
 /* ---------- 결(무늬) 만들기: 이어 붙여도 티가 안 나는 256×256 장 ---------- */
 const N = 256;
@@ -98,6 +98,11 @@ const RIG_GLSL = `
     float d = 0.5 / (1.0 + ${FLY.toFixed(3)} * smoothstep(${RUN[0].toFixed(3)}, ${RUN[1].toFixed(3)}, A)), u = fract(f / 6.2831853 - 0.25);
     return asin(clamp(sin(A) * (u < d ? 1.0 - 2.0 * u / d : -cos((u - d) / (1.0 - d) * 3.14159265)), -1.0, 1.0));
   }
+  /* motion.js의 headLift와 같은 식 (다리 길이 0.66): 걸을 때 머리는 흔들리지 않는다 */
+  float headLift(float f, float A) {
+    float d = 0.5 / (1.0 + ${FLY.toFixed(3)} * smoothstep(${RUN[0].toFixed(3)}, ${RUN[1].toFixed(3)}, A)), u = mod(fract(f / 6.2831853 - 0.25), 0.5), s = sin(A) * (1.0 - 2.0 * u / d);
+    return 0.66 * ${STEADY.toFixed(3)} * (0.6 * (cos(A) - 1.0) - ((u < d ? sqrt(max(0.0, 1.0 - s * s)) : cos(A)) - 1.0));
+  }
   /* 걸음: 다리는 앞으로 나갈 때만 무릎을 굽히고, 팔은 반대쪽 다리와 함께 흔들린다 */
   void pose(inout vec3 p, inout vec3 n) {
     int code = int(aWalk.z + 0.5), face = (code >> 3) & 15; float id = aRig.x, ph = aWalk.x, A = aWalk.y, kind = float(code & 7), k = aWalk.w, shut = float(code >> 7) * 0.125;
@@ -123,13 +128,13 @@ const RIG_GLSL = `
       float tw = -0.16 * A * sin(ph); p = ry(p, tw); n = ry(n, tw);
     } else if (id > 4.5 && id < 5.5) {
       if (aPivB.x > 0.5) {   // 얼굴: 지금 표정이 아닌 조각은 머리 속 한 점으로 접어 숨긴다
-        if (((int(aPivB.x + 0.5) >> face) & 1) == 0) { p = aPivA; return; }
+        if (((int(aPivB.x + 0.5) >> face) & 1) == 0) { p = aPivA; p.y += headLift(ph, A); return; }
         p.y = mix(p.y, aPivB.y, 0.86 * shut * aPivB.z);
       }
-      float nod = -0.06 * A * cos(2.0 * ph) + 0.03 * sin(uTime * 1.3 + ph) * (1.0 - A), turn = 0.12 * sin(uTime * 0.7 + ph) * max(0.0, 1.0 - 2.0 * A);
+      float still = max(0.0, 1.0 - 6.0 * A), nod = 0.03 * sin(uTime * 1.3 + ph) * still, turn = 0.12 * sin(uTime * 0.7 + ph) * still;   // 두리번거림은 서 있을 때만
       if (kind > 2.5 && kind < 3.5) nod += 0.45 * k;
       p = aPivA + ry(rx(p - aPivA, nod * aRig.y), turn * aRig.y); n = ry(rx(n, nod * aRig.y), turn * aRig.y);
-      p.y += aRig.z * 0.05 * A * sin(2.0 * ph - 0.9);
+      p.y += headLift(ph, A) + aRig.z * 0.012 * A * sin(2.0 * ph - 0.9);
     } else if (id > 6.5) {   // 날개: 몸통 쪽을 축으로 퍼덕인다
       float a = sign(aPivA.x) * (0.1 + 0.42 * sin(uTime * 13.0 + ph)) * aRig.y;
       p = aPivA + rz(p - aPivA, a); n = rz(n, a);

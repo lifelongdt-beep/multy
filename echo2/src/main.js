@@ -4,7 +4,6 @@ import EchoSim from '../../src/sim.js';
 import '../../src/audio.js';
 import '../../src/music.js';
 import { fitCamera, toWorld } from './coords.js';
-import { FORM_ICON, FORM_IDS, nextForm } from './forms.js';
 import { loadEchoes, loadLook, saveEchoes, saveLook } from './store.js';
 import { Scaler } from './scaler.js';
 import { View } from './view.js';
@@ -54,23 +53,22 @@ function start() {
     hud.show('hud', next === 'play' || next === 'paused'); if (next !== 'play') hud.show('settings', false);
     last = performance.now();
   }
-  const forms = () => echoes.map((e) => e.form); for (const e of echoes) if (!FORM_IDS.includes(e.form)) e.form = nextForm(0, forms());   // 모습이 없는 예전 기록에도 하나씩
-  const menuInfo = () => hud.text('menuinfo', echoes.length ? forms().map((f) => FORM_ICON[f]).join(' ') : UI.first);
+  const menuInfo = () => hud.text('menuinfo', echoes.length ? `👥 ${echoes.length}` : UI.first);
 
   function play() {
     Sfx.unlock(); sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, echoes, world: 'school' });
-    view.reset(); view.forms = forms(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); Music.play('school'); Music.resume();
+    view.reset(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); Music.play('school'); Music.resume();
   }
   function pause() { if (state === 'play' && !endWait) { go('paused'); Music.pause(); } }
   function resume() { if (state === 'paused' && !lost) { go('play'); Music.resume(); } }
   function menu() { Music.stop(); sim = new Sim({ seed: 1, echoes: [] }); view.reset(); hud.clear(); menuInfo(); go('menu'); }
 
   function finish() {
-    const mine = Object.assign(sim.exportEcho(), { form: nextForm(runs, forms()) }), r = EchoSim.addEcho(echoes, mine, MAX_ECHOES); echoes = r.list; runs += 1;
+    const r = EchoSim.addEcho(echoes, sim.exportEcho(), MAX_ECHOES); echoes = r.list; runs += 1;
     saved = saveEchoes(storage, { echoes, runs });
     const clear = sim.result === 'clear'; Music.stop(); Sfx.play(clear ? 'win' : 'lose');
     hud.text('endtitle', clear ? UI.clear : sim.result === 'survive' ? UI.survive : UI.dead);
-    hud.text('endtext', `${echoes.includes(mine) ? FORM_ICON[mine.form] + '  ' : ''}👥 ${echoes.length - 1 + r.removed.length} → ${echoes.length}${r.removed.length ? ' MAX' : ''}`);
+    hud.text('endtext', `👥 ${echoes.length - 1 + r.removed.length} → ${echoes.length}${r.removed.length ? ' MAX' : ''}`);
     const sec = Math.floor(sim.tick / TICK);
     hud.text('endstats', `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}   ⭐ ${sim.player.level}   💥 ${sim.kills}   💛 ${sim.deeds.done}`);
     hud.text('endsave', saved ? '' : UI.noSave);

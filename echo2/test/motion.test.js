@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contact, legAngle, Walker } from '../src/motion.js';
+import { contact, headLift, legAngle, Walker } from '../src/motion.js';
 
 const LEG = 27;
 const side = (g, k) => g.phase + k * Math.PI;
@@ -38,6 +38,13 @@ test('가는 쪽을 바라보고, 방향을 바꿔도 가까운 쪽으로 돈다
   assert.ok(Math.cos(w.yaw - Math.PI) > 0.98);
   for (let i = 0; i < 60; i++) w.step(x += 2, y, 1);
   assert.ok(Math.cos(w.yaw - Math.PI / 2) > 0.98);
+});
+test('걸을 때 머리는 거의 흔들리지 않는다', () => {
+  const span = (a) => Math.max(...a) - Math.min(...a);
+  for (const v of [0.75, 1.4, 2.1, 2.8]) {
+    const l = walk(v), body = span(l.map((g) => g.h)), head = span(l.map((g) => g.h + LEG * headLift(g.phase, g.amp)));
+    assert.ok(head < LEG * 0.035 && head < body * 0.25, `속도 ${v}: 몸 ${body.toFixed(2)}, 머리 ${head.toFixed(2)}`); assert.ok(span(l.map((g) => g.tilt)) < 0.005);
+  }
 });
 test('좌우로 기울이는 값이 없다 (뒤뚱거림 방지)', () => { assert.deepEqual(Object.keys(walk(2).at(-1)).filter((k) => /roll/.test(k)), []); });
 test('자리를 건너뛰거나 화면이 멈췄다 돌아와도 숫자가 깨지지 않는다', () => {

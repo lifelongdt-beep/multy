@@ -111,6 +111,7 @@ async function flow() {
     await p.click('#again');
     assert.equal(await p.evaluate(() => __echo2.sim.echoes.length), 1);
     await p.waitForFunction(() => __echo2.view.ally.star?.mesh.count === 1 && __echo2.view.person.kid.mesh.count === 1);
+    assert.deepEqual(await p.evaluate(() => Object.keys(__echo2.view.ally)), ['star']);
     await p.reload(); await p.waitForFunction(() => window.__echo2); await p.waitForSelector('#play:not([disabled])', { timeout: 60000 });
     assert.equal(await p.evaluate(() => __echo2.echoes.length), 1);
     assert.deepEqual(await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('echo2-'))), []);
