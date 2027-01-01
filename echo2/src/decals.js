@@ -12,7 +12,10 @@ const fragmentShader = `
     float r = length(vP), w = fwidth(r) + 0.001;
     if (r > 1.0) discard;
     float a;
-    if (vShape.w > 0.5) a = vColor.a * (1.0 - smoothstep(0.1, 1.0, r));           // 부드러운 얼룩
+    if (vShape.w > 1.5) {                                                            // 길 안내 화살표
+      float e = abs(vP.x * vShape.x + abs(vP.y) * 0.9 - 0.3), q = fwidth(e) + 0.01;
+      a = vColor.a * (1.0 - smoothstep(0.24 - q, 0.24 + q, e)) * (1.0 - smoothstep(0.66, 0.72, abs(vP.y)));
+    } else if (vShape.w > 0.5) a = vColor.a * (1.0 - smoothstep(0.1, 1.0, r));           // 부드러운 얼룩
     else {
       float edge = 1.0 - smoothstep(1.0 - w, 1.0, r);
       float ring = smoothstep(vShape.x - w, vShape.x, r);
@@ -44,5 +47,7 @@ export class Decals {
   /** 고리: 반지름 r, 두께 w(게임 좌표), progress 0~1, 안쪽 채움 fill 0~1 */
   ring(x, y, r, w, color, alpha = 1, progress = 1, fill = 0) { if (r > 0) this._put(x, y, r, r, color, alpha, Math.max(0, 1 - w / r), progress, fill, 0); }
   blob(x, y, r, color, alpha) { this._put(x, y, r, r, color, alpha, 0, 1, 0, 1); }
+  /** 길 안내 화살표 (dir: 1 오른쪽, -1 왼쪽) */
+  arrow(x, y, r, dir, color, alpha) { this._put(x, y, r, r, color, alpha, dir, 0, 0, 2); }
   end() { this.mesh.visible = this.mesh.count > 0; this.mesh.instanceMatrix.needsUpdate = this.color.needsUpdate = this.shape.needsUpdate = true; }
 }

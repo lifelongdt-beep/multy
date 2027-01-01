@@ -27,3 +27,10 @@ export function loadEchoes(storage) {
 export function saveEchoes(storage, { echoes, runs }) {
   try { storage.setItem(KEY, JSON.stringify({ echoes: echoes.map(pack), runs })); return true; } catch { return false; }
 }
+
+/* 그림 스타일과 효과 스위치 */
+export const LOOK_KEY = 'echo2-look';
+export function loadLook(storage) {
+  try { const s = JSON.parse(storage.getItem(LOOK_KEY)); return { skin: s.skin === 'toy' ? 'toy' : 'real', flags: s.flags && typeof s.flags === 'object' ? s.flags : {} }; } catch { return { skin: 'real', flags: {} }; }
+}
+export function saveLook(storage, { skin, flags }) { try { storage.setItem(LOOK_KEY, JSON.stringify({ skin, flags })); } catch { /* 저장이 막혀 있으면 이번만 적용 */ } }

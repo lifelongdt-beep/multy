@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>에코러시 2 · 3D 학교 시험판</title>
-<meta name="claude:search" content="에코러시 2의 3D 학교 시험판 게임. 3D 교실에서 화면을 끌어 움직이며 숙제, 시험지, 알람 같은 방해 요소를 자동 공격으로 물리치고, 지난 판의 내가 에코로 함께 싸운다. 밝은 장난감 느낌의 3D 그래픽이며 그림자, 안개, 빛 번짐 같은 효과를 하나씩 끄고 켤 수 있다. 뱀파이어 서바이버류 생존 게임.">
+<title>Echo Rush 2</title>
+<meta name="claude:search" content="Echo Rush 2 (에코러시 2), a 3D survivor-style action game set in a school classroom. Drag to move while pencils fire on their own at worries such as procrastination, test nerves and lateness. Every past run returns as an echo ally. Choose a toy or realistic look, walk an injured friend to the nurse, pick upgrades and beat the Test Anxiety boss.">
 <style>
   :root { --ink: #33244a; --paper: #fff8ea; --green: #17845a; --red: #ff4d62; --sun: #ffd34d; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #f0dcb8; color: var(--ink); font: 600 15px/1.45 "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f0dcb8; color: var(--ink); font: 600 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
   [hidden] { display: none !important; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -23,18 +23,34 @@
   #hpbar.low { animation: low .6s infinite alternate; } @keyframes low { to { box-shadow: 0 0 0 3px var(--red); } }
   #right { text-align: right; justify-self: end; } #hearts { color: #ff9cc4; letter-spacing: 1px; }
   #pause { pointer-events: auto; position: absolute; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 62px); width: 44px; height: 44px; border-radius: 14px; background: rgba(51, 36, 74, .82); color: #fff; font-size: 17px; }
-  #items { width: fit-content; max-width: calc(100% - 54px); margin: 5px 0 0; font-size: 12px; color: #fff; background: rgba(51, 36, 74, .7); border-radius: 9px; padding: 2px 8px; word-spacing: 4px; }
-  #items:empty { visibility: hidden; }
-  #boss { max-width: 320px; margin: 4px auto 0; text-align: center; } #bosshp { background: linear-gradient(90deg, #9a80ff, var(--red)); } #boss .bar { background: rgba(51, 36, 74, .7); height: 11px; }
-  #bossname { display: inline-block; margin-bottom: 3px; }
-  #banner { position: absolute; left: 50%; top: max(132px, 17%); transform: translateX(-50%); width: max-content; max-width: 88%; text-align: center; background: var(--paper); border-radius: 16px; padding: 9px 16px; font-size: 16px; text-wrap: balance; box-shadow: 0 5px 0 #33244a33; }
-  #cards { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%); width: min(94%, 430px); }
-  .ctitle { text-align: center; color: #fff; text-shadow: 0 1px 4px #000c; margin-bottom: 6px; font-size: 14px; }
-  .crow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .card { pointer-events: auto; touch-action: none; background: var(--paper); border-radius: 16px; padding: 9px 5px 10px; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 96px; box-shadow: 0 4px 0 #33244a55; font-size: 14px; }
-  .card:active { transform: translateY(3px); box-shadow: 0 1px 0 #33244a55; } .card .ic { font-size: 25px; line-height: 1.25; } .card small { font-weight: 500; font-size: 11.5px; line-height: 1.3; text-wrap: balance; }
+  #items { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); font-size: 12px; color: #fff; background: rgba(51, 36, 74, .7); border-radius: 9px; padding: 2px 8px; word-spacing: 4px; }
+  #items:empty { visibility: hidden; } body.choosing #items { display: none; }
+  #boss { text-align: center; } #bosshp { background: linear-gradient(90deg, #9a80ff, var(--red)); } #boss .bar { background: rgba(51, 36, 74, .82); height: 100%; border-radius: 11px; }
+  #bossname { position: absolute; inset: 0; color: #fff; font-size: 12px; font-weight: 800; line-height: 22px; letter-spacing: .4px; text-shadow: 0 0 3px #2a1540, 0 0 3px #2a1540; }
+  /* 알림은 경기장 위쪽(칠판 자리), 카드는 경기장 아래쪽 빈 자리에만 놓는다 */
+  #info { display: flex; flex-direction: column; gap: 5px; align-items: center; margin-top: 4px; }
+  #boss { position: relative; width: min(calc(100% - 108px), 300px); height: 22px; }
+  #mission { display: flex; gap: 7px; align-items: center; padding: 4px 10px; font-size: 16px; line-height: 1.3; background: rgba(13, 74, 52, .88); } #mission.wait { background: #ffd84d; color: #3a2a00; }
+  #mission .bar { height: 8px; width: 92px; } #mission.wait .bar { background: #3a2a0033; } #missionbar { background: #5dffa0; } #mission.wait #missionbar { background: #17845a; } #missionwait { font-size: 13px; font-weight: 800; } #missiongift { font-size: 13px; }
+  .aid { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #1fae74; color: #fff; font-size: 15px; line-height: 1; font-weight: 900; }
+  #banner { max-width: 96%; text-align: center; background: var(--paper); border-radius: 13px; padding: 5px 13px; font-size: 14px; text-wrap: balance; box-shadow: 0 3px 0 #33244a33; }
+  #cards { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); width: min(calc(100% - 12px), 430px); }
+  .chead { display: flex; align-items: center; gap: 8px; height: 14px; margin-bottom: 3px; color: #fff; font-size: 11.5px; line-height: 14px; text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; }
+  .ctime { flex: 1; height: 4px; border-radius: 2px; background: #33244a88; overflow: hidden; } .ctime i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; }
+  .crow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .card { pointer-events: auto; touch-action: none; height: 48px; min-width: 0; background: var(--paper); border-radius: 12px; padding: 0 5px 0 6px; display: flex; align-items: center; gap: 5px; text-align: left; box-shadow: 0 2px 0 #33244a66; overflow: hidden; }
+  .card:active { transform: translateY(2px); box-shadow: none; } .card .ic { font-size: 19px; line-height: 1; flex: none; } .card .cw { min-width: 0; } .card b { display: block; font-size: 12.5px; line-height: 15px; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card small { display: block; white-space: nowrap; font-weight: 600; font-size: 12px; line-height: 15px; color: #17704d; }
   .card.helper { background: #fff0b8; } .card.deed { background: #ffe1ec; }
-  .ctime { height: 5px; border-radius: 3px; background: #33244a66; margin-top: 9px; overflow: hidden; } .ctime i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; }
+  #talk { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .bubble { position: absolute; left: 0; top: 0; max-width: 172px; padding: 3px 9px 4px; border-radius: 11px; background: #fffdf6ee; color: var(--ink); font-size: 12px; line-height: 1.35; font-weight: 700; text-align: center; text-wrap: balance; white-space: normal; width: max-content; }
+  .bubble::after { content: ""; position: absolute; left: var(--tail, 50%); bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #fffdf6ee; }
+  .bubble[data-tone="wait"] { background: #ffd84d; } .bubble[data-tone="wait"]::after { border-top-color: #ffd84d; } .bubble[data-tone="hurt"] { background: #ffdbe0; } .bubble[data-tone="hurt"]::after { border-top-color: #ffdbe0; } .bubble[data-tone="happy"] { background: #ffe1ec; } .bubble[data-tone="happy"]::after { border-top-color: #ffe1ec; }
+  /* 가로 화면: 경기장 양옆이 비어 있으므로 알림은 왼쪽, 카드는 오른쪽 */
+  @media (min-aspect-ratio: 6/5) {
+    #info { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(50vw + 33vh); width: min(280px, calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px)); margin: 0; align-items: flex-end; } #boss { width: 100%; } #items, body.choosing #items { display: block; left: auto; right: calc(50vw + 33vh); transform: none; max-width: calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px); }
+    #cards { left: calc(50vw + 33vh); bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 112px); transform: none; width: min(230px, calc(50vw - 33vh - env(safe-area-inset-right, 0px) - 10px)); } .crow { grid-template-columns: 1fr; }
+  }
   .fx { position: fixed; inset: 0; pointer-events: none; opacity: 0; } .fx.on { animation: fx .5s ease-out; } @keyframes fx { from { opacity: 1; } to { opacity: 0; } }
   #hurt { box-shadow: inset 0 0 70px 18px #ff2e47; } #edge { box-shadow: inset 0 0 60px 14px #ff9f2e; }
   .sheet { position: fixed; inset: 0; display: grid; place-items: end center; padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 30px); }
@@ -42,42 +58,49 @@
   .panel { background: var(--paper); border-radius: 24px; padding: 22px 20px; width: min(100%, 350px); text-align: center; box-shadow: 0 8px 0 #33244a33; }
   h1, h2 { margin: 0; line-height: 1.2; text-wrap: balance; } h1 { font-size: 32px; font-weight: 800; } h2 { font-size: 23px; } p { margin: 8px 0 0; font-weight: 500; text-wrap: pretty; }
   .big { display: block; width: 100%; margin-top: 12px; padding: 13px; border-radius: 16px; background: var(--green); color: #fff; font-size: 17px; font-weight: 700; } .soft { background: #ecdfc6; color: var(--ink); font-size: 15px; padding: 11px; }
+  .big:disabled { background: #6f8f82; cursor: progress; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 15px; background: #ecdfc6; } .seg button { min-height: 40px; border-radius: 12px; background: none; font-size: 15px; } .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 2px 0 #33244a33; font-weight: 800; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #endstats { font-size: 13px; } #endsave { color: #b3243a; font-size: 13px; } #endsave:empty { display: none; }
+  .note { font-size: 13px; } #endtext { font-size: 20px; font-weight: 700; } #endstats { white-space: pre-wrap; } #endsave { color: #b3243a; font-size: 13px; } #endsave:empty { display: none; }
   #settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; } #settings .panel { width: min(88vw, 330px); text-align: left; max-height: 90vh; overflow: auto; }
   .sw { display: flex; justify-content: space-between; align-items: center; min-height: 42px; border-bottom: 1px solid #33244a1f; cursor: pointer; } .sw input { width: 24px; height: 24px; accent-color: var(--green); }
-  #fps { position: fixed; left: 50%; bottom: 2px; transform: translateX(-50%); font-size: 11px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 4; }
+  #fps { position: fixed; left: 50%; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%); font-size: 10px; line-height: 12px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 4; }
   #failed, #lost { background: var(--paper); place-items: center; z-index: 9; }
-  @media (max-height: 500px) { .sheet { place-items: center; padding: 8px; } .panel { padding: 12px 18px; } h1 { font-size: 24px; } .big { margin-top: 7px; padding: 8px; } }
+  @media (max-height: 500px) { .sheet { place-items: center; padding: 8px; } .panel { padding: 12px 18px; } h1 { font-size: 24px; } .big { margin-top: 7px; padding: 8px; } .seg { margin-top: 7px; } .seg button { min-height: 34px; } }
   @media (prefers-reduced-motion: reduce) { .fx.on, #hpbar.low { animation-duration: .01s; } }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="3D 교실 게임 화면"></canvas>
+<canvas id="c" aria-label="Echo Rush 2 game"></canvas>
 <div id="hurt" class="fx"></div><div id="edge" class="fx"></div>
+<div id="talk" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div id="top">
     <div class="pill"><span id="level"></span><div class="bar" id="hpbar"><i id="hp"></i></div><div class="bar" id="xpbar"><i id="xp"></i></div></div>
     <div class="pill" id="time"></div>
     <div class="pill" id="right"><div id="echoes"></div><div id="hearts"></div></div>
   </div>
+  <div id="info">
+    <div id="boss" hidden><div class="bar"><i id="bosshp"></i></div><span id="bossname"></span></div>
+    <div id="mission" class="pill" role="img" hidden><span>🤕</span><div class="bar"><i id="missionbar"></i></div><span class="aid">✚</span><span id="missionwait" hidden></span><span id="missiongift">🎁×2</span></div>
+    <div id="banner" role="status" hidden></div>
+  </div>
   <div id="items"></div>
-  <div id="boss" hidden><span id="bossname" class="pill"></span><div class="bar"><i id="bosshp"></i></div></div>
-  <button id="pause" aria-label="일시정지">❚❚</button>
-  <div id="banner" hidden></div>
+  <button id="pause" aria-label="Pause">❚❚</button>
   <div id="cards" hidden></div>
 </div>
 <div id="menu" class="sheet" hidden><div class="panel">
-  <h1>에코러시 2</h1><p>3D 학교 시험판</p><p id="menuinfo"></p>
-  <button id="play" class="big">시작하기</button>
-  <div class="row"><button id="gear" class="big soft">그래픽 설정</button><button id="sound" class="big soft"></button></div>
-  <p style="font-size:13px">화면을 끌면 움직이고, 공격은 자동이에요.</p>
+  <h1>ECHO RUSH 2</h1><p id="menuinfo"></p>
+  <div class="seg" role="group" aria-label="Art style"></div>
+  <button id="play" class="big"></button>
+  <div class="row"><button id="gear" class="big soft" aria-label="Graphics">⚙️</button><button id="sound" class="big soft"></button></div>
+  <p class="note">👆 Drag to move</p>
 </div></div>
-<div id="paused" class="sheet" hidden><div class="panel"><h2>잠깐 쉬는 중</h2><button id="resume" class="big">계속하기</button><button id="gear2" class="big soft">그래픽 설정</button><button id="quit" class="big soft">그만하고 처음으로</button><p style="font-size:13px">그만두면 이번 판은 에코로 남지 않아요.</p></div></div>
-<div id="end" class="sheet" hidden><div class="panel"><h2 id="endtitle"></h2><p id="endtext"></p><p id="endstats"></p><p id="endsave"></p><button id="again" class="big">에코와 한 판 더</button><button id="home" class="big soft">처음으로</button></div></div>
-<div id="settings" hidden><div class="panel"><h2>그래픽 설정</h2><p>하나씩 끄고 켜며 비교해 보세요.</p><div id="effects"></div><button id="allfx" class="big soft">모두 켜기 · 끄기</button><button id="closeset" class="big">닫기</button></div></div>
-<div id="lost" class="sheet" hidden><div class="panel"><h2>화면을 다시 불러오는 중</h2><p>잠시 기다려 주세요. 계속 멈춰 있으면 새로고침해 주세요.</p></div></div>
-<div id="failed" class="sheet" hidden><div class="panel"><h2>3D 화면을 열 수 없어요</h2><p>이 기기나 브라우저가 3D(WebGL)를 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.</p></div></div>
+<div id="paused" class="sheet" hidden><div class="panel"><h2>Paused</h2><button id="resume" class="big">Resume</button><div class="row"><button id="gear2" class="big soft" aria-label="Graphics">⚙️</button><button id="quit" class="big soft">Quit</button></div><p class="note">Quitting won't save this run.</p></div></div>
+<div id="end" class="sheet" hidden><div class="panel"><h2 id="endtitle"></h2><p id="endtext"></p><p id="endstats"></p><p id="endsave"></p><button id="again" class="big">Play again</button><button id="home" class="big soft">Home</button></div></div>
+<div id="settings" hidden><div class="panel"><h2>Graphics</h2><div class="seg" role="group" aria-label="Art style"></div><div id="effects"></div><button id="allfx" class="big soft">All on / off</button><button id="closeset" class="big">Done</button></div></div>
+<div id="lost" class="sheet" hidden><div class="panel"><h2>Restoring 3D…</h2><p>Still stuck? Reload the page.</p></div></div>
+<div id="failed" class="sheet" hidden><div class="panel"><h2>3D isn't available</h2><p>Try the latest Chrome or Safari.</p></div></div>
 <div id="fps" aria-hidden="true"></div>
 <!--APP-->
 </body>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import EchoSim from '../../src/sim.js';
 import { toWorld, fitCamera, S } from '../src/coords.js';
-import { loadEchoes, saveEchoes, KEY } from '../src/store.js';
+import { loadEchoes, loadLook, saveEchoes, saveLook, KEY, LOOK_KEY } from '../src/store.js';
 import { Scaler } from '../src/scaler.js';
 
 const { W, H } = EchoSim;
@@ -66,4 +66,11 @@ test('해상도: 느릴 때만 내려가고 0.6 아래로는 안 내려간다', 
   assert.ok(changes > 1); assert.ok(Math.abs(slow.ratio - 0.6) < 1e-9);
   const hiccup = new Scaler(2); for (let i = 0; i < 300; i++) hiccup.frame(i === 50 ? 3000 : 16.7);   // 앱을 잠깐 내렸다 온 것은 무시
   assert.equal(hiccup.ratio, 2);
+});
+
+test('그림 스타일과 효과 스위치를 기억하고, 저장이 깨져도 기본값으로 시작한다', () => {
+  const st = fakeStorage(); assert.deepEqual(loadLook(st), { skin: 'real', flags: {} });
+  saveLook(st, { skin: 'toy', flags: { bloom: false } }); assert.deepEqual(loadLook(st), { skin: 'toy', flags: { bloom: false } });
+  for (const bad of ['{', 'null', '{"skin":"x","flags":3}']) assert.deepEqual(loadLook(fakeStorage({ [LOOK_KEY]: bad })), { skin: 'real', flags: {} });
+  assert.ok(LOOK_KEY.startsWith('echo2-') && LOOK_KEY !== KEY);
 });

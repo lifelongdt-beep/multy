@@ -1,0 +1,252 @@
+/* 재질과 관절. 모든 캐릭터·교실이 같은 셰이더를 쓰고, 점마다 적어 둔 값으로 천·피부·나무·금속을 구분한다.
+ *  aSurf = 거칠기, 금속, 보풀, 살결 투과   aTex = 결 번호, 결 크기, 결 깊이, 색 얼룩
+ *  aRig  = 관절 번호, 윗관절 비율, 아랫관절 비율, 구석 음영   aPivA/aPivB = 윗관절/아랫관절 자리
+ *  aWalk(개체마다) = 걸음 위상, 걸음 크기, 몸짓 번호, 몸짓 세기 */
+import { BackSide, Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3 } from 'three';
+
+import { FLY, RUN } from './motion.js';
+
+/* ---------- 결(무늬) 만들기: 이어 붙여도 티가 안 나는 256×256 장 ---------- */
+const N = 256;
+const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** 가로 px칸, 세로 py칸으로 반복되는 부드러운 잡음 */
+function noise(u, v, px, py, s) {
+  const x = u * px, y = v * py, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), w = (a, b) => hash(((a % px) + px) % px, ((b % py) + py) % py, s);
+  const a = w(xi, yi), b = w(xi + 1, yi), c = w(xi, yi + 1), d = w(xi + 1, yi + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+const fbm = (u, v, px, py, s, o = 4) => { let t = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { t += a * noise(u, v, px << i, py << i, s + i); n += a; a /= 2; } return t / n; };
+/** 가장 가까운 점까지의 거리 (세포 무늬) */
+function cell(u, v, p, s) {
+  const x = u * p, y = v * p, xi = Math.floor(x), yi = Math.floor(y); let best = 9, id = 0;
+  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+    const cx = ((xi + i) % p + p) % p, cy = ((yi + j) % p + p) % p, dx = xi + i + hash(cx, cy, s) - x, dy = yi + j + hash(cx, cy, s + 1) - y, d = dx * dx + dy * dy;
+    if (d < best) { best = d; id = hash(cx, cy, s + 2); }
+  }
+  return [Math.sqrt(best), id];
+}
+const tri = (x) => Math.abs((x - Math.floor(x)) * 2 - 1);
+/** 결마다 [높이, 색 얼룩] (0~1) */
+const LAYERS = {
+  knit: (u, v) => { const c = u * 14, k = tri(c), y = v * 20 + k * 0.55, s = Math.sin((y - Math.floor(y)) * Math.PI); return [Math.pow(s, 0.7) * (0.45 + 0.55 * Math.sin(k * Math.PI)), 0.5 + 0.5 * fbm(u, v, 6, 6, 3)]; },
+  denim: (u, v) => { const t = tri(u * 30 + v * 30), w = tri(v * 60); return [0.65 * t + 0.35 * w, 0.35 * t + 0.65 * fbm(u, v, 5, 7, 11)]; },
+  strand: (u, v) => { const w = noise(u, v, 6, 2, 21) * 0.06, a = noise(u + w, v, 48, 3, 22), b = noise(u + w, v, 110, 5, 23); return [0.6 * a + 0.4 * b, 0.55 * a + 0.45 * noise(u + w, v, 20, 2, 24)]; },
+  skin: (u, v) => { const [d] = cell(u, v, 34, 31); return [0.35 + 0.65 * Math.min(1, d * 1.5), fbm(u, v, 4, 4, 33)]; },
+  wood: (u, v) => { const w = fbm(u, v, 3, 1, 41, 3), r = tri(u * 7 + w * 3.4), f = noise(u, v, 128, 4, 44); return [0.55 * r + 0.45 * f, 0.5 * r + 0.3 * f + 0.2 * w]; },
+  paper: (u, v) => [fbm(u, v, 40, 40, 51, 3), fbm(u, v, 5, 5, 52)],
+  leather: (u, v) => { const [d] = cell(u, v, 26, 61); return [Math.min(1, d * 1.6), fbm(u, v, 5, 5, 62)]; },
+  metal: (u, v) => [0.6 * noise(u, v, 4, 128, 71) + 0.4 * fbm(u, v, 8, 8, 72), Math.pow(fbm(u, v, 6, 6, 73), 2)],
+  cotton: (u, v) => [fbm(u, v, 7, 7, 81, 5), fbm(u, v, 4, 4, 82)],
+  plaster: (u, v) => [fbm(u, v, 18, 18, 91, 4), fbm(u, v, 3, 3, 92)],
+  /** 털: 높이 = 그 자리 털의 길이(가운데가 길다) */
+  fur: (u, v) => { const [d, id] = cell(u, v, 42, 101); return [Math.max(0, 1 - d * 1.55) * (0.45 + 0.55 * id), 0.6 * id + 0.4 * fbm(u, v, 5, 5, 104)]; },
+  wrinkle: (u, v) => { const w = fbm(u, v, 4, 4, 111), [d] = cell(u + w * 0.05, v, 16, 112); return [Math.pow(Math.min(1, d * 1.5), 0.6), w]; },
+};
+const LAYER_ID = Object.fromEntries(Object.keys(LAYERS).map((k, i) => [k, i]));
+function detailTexture() {
+  const list = Object.values(LAYERS), data = new Uint8Array(N * N * 4 * list.length), H = new Float32Array(N * N), one = (v) => Math.max(0, Math.min(1, v)) * 255;
+  let i = 0;
+  for (const f of list) {   // 높이, 색 얼룩, 가로·세로 기울기
+    const base = i;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [h, c] = f(x / N, y / N); H[y * N + x] = h; data[base + (y * N + x) * 4] = one(h); data[base + (y * N + x) * 4 + 1] = one(c); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { const at = (a, b) => H[((b + N) % N) * N + ((a + N) % N)]; data[i + 2] = one(0.5 + (at(x + 1, y) - at(x - 1, y)) * 0.9); data[i + 3] = one(0.5 + (at(x, y + 1) - at(x, y - 1)) * 0.9); }
+  }
+  const t = new DataArrayTexture(data, N, N, list.length);
+  t.format = RGBAFormat; t.type = UnsignedByteType; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+/** 재질표: [거칠기, 금속, 보풀, 살결 투과,  결, 결 크기(1칸에 몇 번 반복), 결 깊이, 색 얼룩] */
+const S = (r, m, f, s, layer = 'plaster', scale = 0.5, bump = 0, vary = 0) => ({ surf: [r, m, f, s], tex: [LAYER_ID[layer], scale, bump, vary] });
+export const SURF = {
+  plain: S(0.55, 0, 0, 0), eye: S(0.06, 0, 0, 0), glint: S(0.1, 0, 0, 0),
+  skin: S(0.5, 0, 0.12, 0.75, 'skin', 1.3, 0.1, 0.16), lips: S(0.35, 0, 0, 0.5),
+  hair: S(0.38, 0, 0.35, 0.1, 'strand', 0.9, 0.9, 0.55),
+  knit: S(0.9, 0, 0.55, 0.05, 'knit', 0.95, 0.9, 0.22), cotton: S(0.88, 0, 0.4, 0.1, 'denim', 0.8, 0.35, 0.18), denim: S(0.85, 0, 0.3, 0, 'denim', 0.85, 0.7, 0.45),
+  nylon: S(0.48, 0, 0.2, 0, 'denim', 1.6, 0.35, 0.15), leather: S(0.42, 0, 0.05, 0, 'leather', 1.1, 0.5, 0.25), rubber: S(0.6, 0, 0, 0, 'leather', 1.6, 0.25, 0.15),
+  slime: S(0.12, 0, 0, 0.9, 'cotton', 0.4, 0.1, 0.18), wet: S(0.22, 0, 0, 0.7, 'wrinkle', 0.9, 0.8, 0.35), clay: S(0.42, 0, 0.1, 0.55, 'skin', 0.75, 0.25, 0.2),
+  shell: S(0.24, 0, 0, 0.15, 'strand', 0.55, 0.35, 0.7), fluff: S(0.95, 0, 0.9, 0.8, 'cotton', 0.6, 1.0, 0.2), fur: S(0.9, 0, 0.7, 0.15, 'strand', 1.3, 0.9, 0.6),
+  storm: S(0.6, 0, 0.45, 0.6, 'cotton', 0.5, 0.9, 0.45), bark: S(0.92, 0, 0, 0, 'wood', 0.55, 1.6, 0.8), wood: S(0.55, 0, 0, 0, 'wood', 0.3, 0.45, 0.5), floor: S(0.62, 0, 0, 0, 'wood', 0.13, 0.08, 0.1),
+  enamel: S(0.2, 0.05, 0, 0, 'metal', 0.4, 0.04, 0.12), brass: S(0.24, 1, 0, 0, 'metal', 0.6, 0.12, 0.4), steel: S(0.34, 0.9, 0, 0, 'metal', 0.6, 0.15, 0.4), painted: S(0.45, 0.15, 0, 0, 'metal', 0.25, 0.08, 0.3),
+  paper: S(0.9, 0, 0.1, 0.35, 'paper', 0.8, 0.3, 0.16), card: S(0.6, 0, 0, 0.1, 'paper', 0.6, 0.15, 0.14), glass: S(0.05, 0, 0, 0.2), gem: S(0.1, 0, 0, 0.9),
+  wall: S(0.95, 0, 0, 0, 'plaster', 0.14, 0.35, 0.1), board: S(0.8, 0, 0, 0, 'cotton', 0.1, 0.15, 0.55), leaf: S(0.5, 0, 0.1, 0.6, 'wrinkle', 0.9, 0.9, 0.45), terracotta: S(0.85, 0, 0, 0, 'plaster', 0.5, 0.5, 0.35),
+};
+export const RIG = { none: 0, legL: 1, legR: 2, armL: 3, armR: 4, head: 5, sway: 6 };
+export const POSE = { none: 0, cheer: 1, limp: 2, cower: 3, hold: 4, carry: 5 };
+
+/** 햇살 방향 (해 쪽을 가리킴). 그림자와 창문 빛이 같은 방향을 쓴다 */
+export const SUN = new Vector3(-13, 24, -5).normalize();
+
+/** 모든 재질이 함께 쓰는 스위치 */
+export const shared = {
+  uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uLine: { value: 1 },
+};
+let detail = null;
+export function useRealTextures() { detail ||= detailTexture(); shared.uDetail.value = detail; }
+
+/* ---------- 관절 (점 셰이더) ---------- */
+const RIG_GLSL = `
+  attribute vec4 aRig; attribute vec3 aPivA; attribute vec3 aPivB; attribute vec4 aWalk;
+  vec3 rx(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
+  vec3 ry(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
+  vec3 rz(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+  uniform float uTime;
+  /* motion.js의 legAngle과 같은 식 */
+  float legAngle(float f, float A) {
+    float d = 0.5 / (1.0 + ${FLY.toFixed(3)} * smoothstep(${RUN[0].toFixed(3)}, ${RUN[1].toFixed(3)}, A)), u = fract(f / 6.2831853 - 0.25);
+    return asin(clamp(sin(A) * (u < d ? 1.0 - 2.0 * u / d : -cos((u - d) / (1.0 - d) * 3.14159265)), -1.0, 1.0));
+  }
+  /* 걸음: 다리는 앞으로 나갈 때만 무릎을 굽히고, 팔은 반대쪽 다리와 함께 흔들린다 */
+  void pose(inout vec3 p, inout vec3 n) {
+    float id = aRig.x, ph = aWalk.x, A = aWalk.y, kind = aWalk.z, k = aWalk.w;
+    bool limp = kind > 1.5 && kind < 2.5;
+    if (id > 0.5 && id < 2.5) {
+      bool right = id > 1.5;
+      float f = ph + (right ? 3.14159265 : 0.0), th = legAngle(f, A) + A * 0.06, kn = A * (0.22 + 1.55 * pow(max(0.0, cos(f)), 1.4));
+      if (limp && right) { th *= 0.55; kn = 0.12; }
+      if (kind > 2.5 && kind < 3.5) { th += 0.5 * k; kn += 1.0 * k; }
+      p = aPivB + rx(p - aPivB, kn * aRig.z); n = rx(n, kn * aRig.z);
+      p = aPivA + rx(p - aPivA, -th * aRig.y); n = rx(n, -th * aRig.y);
+    } else if (id > 2.5 && id < 4.5) {
+      bool right = id > 3.5; float side = right ? -1.0 : 1.0;
+      float f = ph + (right ? 0.0 : 3.14159265), th = A * 0.8 * sin(f), el = 0.18 + A * (0.75 + 0.3 * sin(f)), out_ = 0.03 * sin(uTime * 1.7);
+      if (kind > 0.5 && kind < 1.5) { th = mix(th, 2.75, k); el = mix(el, 0.35 + 0.25 * sin(uTime * 11.0 + side), k); out_ += 0.35 * k * sin(uTime * 11.0); }
+      else if (kind > 2.5 && kind < 3.5) { th = mix(th, 1.15, k); el = mix(el, 1.95, k); out_ -= 0.25 * k; }
+      else if (kind > 3.5 && kind < 4.5) { th = mix(th, 0.45, k); el = mix(el, 1.25, k); }
+      else if (kind > 4.5) { th = mix(th, 0.95, k); el = mix(el, 0.75, k); }
+      if (limp && right) { th *= 0.6; el = 0.2; }
+      p = aPivB + rx(p - aPivB, -el * aRig.z); n = rx(n, -el * aRig.z);
+      p = aPivA + rx(p - aPivA, -th * aRig.y); n = rx(n, -th * aRig.y);
+      p = aPivA + rz(p - aPivA, side * out_ * aRig.y); n = rz(n, side * out_ * aRig.y);
+      float tw = -0.16 * A * sin(ph); p = ry(p, tw); n = ry(n, tw);
+    } else if (id > 4.5 && id < 5.5) {
+      float nod = -0.06 * A * cos(2.0 * ph) + 0.03 * sin(uTime * 1.3 + ph) * (1.0 - A), turn = 0.12 * sin(uTime * 0.7 + ph) * max(0.0, 1.0 - 2.0 * A);
+      if (kind > 2.5 && kind < 3.5) nod += 0.45 * k;
+      p = aPivA + ry(rx(p - aPivA, nod * aRig.y), turn * aRig.y); n = ry(rx(n, nod * aRig.y), turn * aRig.y);
+      p.y += aRig.z * 0.05 * A * sin(2.0 * ph - 0.9);
+    } else if (id > 5.5) {
+      float a = 0.16 * sin(uTime * 2.1 + ph + aPivA.x * 5.0);
+      p = aPivA + rz(rx(p - aPivA, a * 0.7 * aRig.y), a * aRig.y); n = rz(rx(n, a * 0.7 * aRig.y), a * aRig.y);
+    } else {
+      float tw = -0.16 * A * sin(ph) * aRig.y; p = ry(p, tw); n = ry(n, tw);
+      p.y += aRig.z * 0.05 * A * sin(2.0 * ph - 0.9);
+    }
+  }`;
+
+/* 창문으로 들어온 햇빛 모양: 창 3개, 유리 4칸씩 */
+const SUN_GLSL = `
+  uniform float uSunlight; uniform vec3 uSunDir;
+  float pane(float v, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(v)); }
+  float windowLight(vec3 w) {
+    vec2 q = w.xz - uSunDir.xz / uSunDir.y * w.y - vec2(-2.6, 1.5);
+    q = vec2(q.x * 0.949 - q.y * 0.315, q.x * 0.315 + q.y * 0.949);
+    float id = clamp(floor(q.y / 9.6 + 0.5), -1.0, 1.0); q.y -= id * 9.6;
+    return pane(abs(q.x) - 2.15, 1.9, 0.16) * pane(abs(q.y) - 1.5, 1.3, 0.16);
+  }`;
+
+const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
+if (!BEGIN_LIGHT.includes('sunAmount')) throw new Error('three.js 조명 코드가 바뀌어 햇살을 넣지 못했어요');
+
+/** 조각·교실 공용 재질. rig: 관절 사용, fur: 털 겹(0~1) */
+export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, ...opts } = {}) {
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, ...opts });
+  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 } };
+  m.userData.own = own;
+  if (shell !== null) m.alphaToCoverage = true;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared, own);
+    sh.vertexShader = `${rig ? RIG_GLSL : 'attribute vec4 aRig;'}
+      attribute vec4 aSurf; attribute vec4 aTex; uniform float uShell;
+      varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;\n` + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        vec3 posed = position; vRest = position; vRestN = normal; vSurf = aSurf; vTex = aTex; vOcc = aRig.w;
+        ${shell !== null ? 'posed += normal * uShell * 0.17; posed.y -= uShell * uShell * 0.05;' : ''}
+        ${rig ? 'pose(posed, objectNormal);' : ''}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = posed;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 wp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wp = instanceMatrix * wp;
+        #endif
+        vWorld = (modelMatrix * wp).xyz;`);
+    sh.fragmentShader = `precision highp sampler2DArray;
+      uniform float uRim; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
+      varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;
+      ${SUN_GLSL}
+      /* 세 방향에서 결을 입힌다. slope에는 표면의 기울기를 담는다 */
+      vec2 grain(vec3 p, vec3 w, float layer, out vec3 slope) {
+        vec4 a = texture(uDetail, vec3(p.zy, layer)), b = texture(uDetail, vec3(p.xz, layer)), c = texture(uDetail, vec3(p.xy, layer));
+        a.ba -= 0.5; b.ba -= 0.5; c.ba -= 0.5;
+        slope = vec3(0.0, a.a, a.b) * w.x + vec3(b.b, 0.0, b.a) * w.y + vec3(c.b, c.a, 0.0) * w.z;
+        return a.rg * w.x + b.rg * w.y + c.rg * w.z;
+      }\n` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float occ = mix(1.0, vOcc, uAo), sunAmount = mix(1.0, mix(0.86, 1.28, windowLight(vWorld)), uSunlight);
+        vec2 det = vec2(0.5); vec3 triW = vec3(0.0), slope = vec3(0.0), slope2;
+        if (uReal > 0.5) {
+          triW = pow(abs(normalize(vRestN)), vec3(4.0)); triW /= triW.x + triW.y + triW.z;
+          det = grain(vRest * vTex.y, triW, floor(vTex.x + 0.5), slope);
+          diffuseColor.rgb *= 1.0 + (det.g - 0.5) * 1.5 * vTex.w + (det.r - 0.5) * 0.9 * vTex.z * min(vTex.w * 2.0, 0.6);
+        }
+        ${shell !== null ? `float hairs = grain(vRest * 0.42, triW, ${LAYER_ID.fur}.0, slope2).r;
+          diffuseColor.a = smoothstep(uShell * 0.62, uShell * 0.62 + 0.1, hairs) * step(0.5, uReal); if (diffuseColor.a < 0.2) discard;
+          diffuseColor.rgb *= 0.62 + 0.55 * uShell;` : ''}
+        diffuseColor.rgb *= mix(1.0, occ, 0.55);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = uReal > 0.5 ? clamp(vSurf.x + (0.5 - det.r) * 0.3 * min(1.0, vTex.z + vTex.w), 0.05, 1.0) : roughness;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uReal > 0.5 ? vSurf.y : 0.0;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (uReal > 0.5 && vTex.z > 0.0) {
+          vec3 G = slope * vTex.z * 1.6; vec2 dH = vec2(dot(G, dFdx(vRest)), dot(G, dFdy(vRest)));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dd = dot(sx, r1);
+          vec3 g = sign(dd) * (dH.x * r1 + dH.y * r2); normal = normalize(max(abs(dd), 1e-9) * normal - g);
+        }`)
+      .replace('#include <lights_fragment_begin>', BEGIN_LIGHT)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ * occ; reflectedLight.directDiffuse *= mix(1.0, occ, 0.35);
+        float ndv = saturate(dot(normal, normalize(vViewPosition)));
+        #if NUM_DIR_LIGHTS > 0
+          if (uReal > 0.5) {   // 살결·젤리: 빛이 조금 스며들어 그늘 가장자리가 붉고 따뜻하다 / 천: 가장자리 보풀
+            float ndl = dot(normal, directionalLights[0].direction), soak = smoothstep(-0.55, 0.25, ndl) - saturate(ndl) * 0.9;
+            vec3 warm = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 0.72, 0.62), 0.6);
+            reflectedLight.directDiffuse += warm * directionalLights[0].color * sunAmount * max(0.0, soak) * vSurf.w * 0.2 * occ;
+            reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.25) * vSurf.z * pow(1.0 - ndv, 2.5) * (0.35 + 0.4 * saturate(ndl + 0.3)) * occ;
+          }
+        #endif
+        reflectedLight.indirectDiffuse += uRimColor * uRim * uRimOn * pow(1.0 - ndv, 3.0) * (0.45 + 0.55 * saturate(normal.y + 0.4));`);
+  };
+  m.customProgramCacheKey = () => `surface-${rig}-${shell !== null}`;
+  return m;
+}
+
+/** 그림자도 같은 자세로 */
+export function shadowMaterial() {
+  const m = new MeshDepthMaterial();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime;
+    sh.vertexShader = RIG_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, unusedN = normal; pose(transformed, unusedN);');
+  };
+  m.customProgramCacheKey = () => 'surface-shadow';
+  return m;
+}
+
+/** 윤곽선: 살짝 부풀린 뒷면. width는 화면 기준 두께. 조금 뒤로 물려서 얼굴 안쪽 굴곡에는 선이 생기지 않는다 */
+export function outlineMaterial(color, width, opts = {}) {
+  const m = new MeshBasicMaterial({ color, side: BackSide, toneMapped: false, fog: false, ...opts });
+  m.userData.width = { value: width };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime; sh.uniforms.uWidth = m.userData.width; sh.uniforms.uReal = shared.uReal;
+    sh.vertexShader = RIG_GLSL + '\nuniform float uWidth; uniform float uReal; attribute vec4 aSurf;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.11 * uReal * step(0.65, aSurf.z), lineN = normal; pose(transformed, lineN);')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          lineN = mat3(instanceMatrix) * lineN;
+        #endif
+        lineN = normalize(normalMatrix * lineN);
+        mvPosition.xyz += vec3(lineN.xy, lineN.z * 0.3) * uWidth * -mvPosition.z * 0.001;
+        mvPosition.xyz *= 1.0 - (0.38 + uWidth * 0.04) / mvPosition.z;
+        gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'surface-line';
+  return m;
+}
