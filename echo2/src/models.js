@@ -1,0 +1,170 @@
+/* 코드로 만든 장난감 모형들. 적은 반지름 1, 사람은 키 2.6 기준이고 모두 +z(카메라 쪽)를 바라본다.
+ * 부품을 하나로 합쳐 색을 점마다 넣어 두므로 한 종류를 한 번에 그릴 수 있다. */
+import { BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const col = new Color();
+/** 부품 하나: 크기 → 회전 → 위치 순으로 놓는다 */
+export function part(geo, color, [x = 0, y = 0, z = 0] = [], { s = 1, r = [0, 0, 0] } = {}) {
+  let g = geo.index ? geo.toNonIndexed() : geo;
+  const k = Array.isArray(s) ? s : [s, s, s];
+  g.scale(...k); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(x, y, z);
+  g.deleteAttribute('uv'); col.set(color);
+  const n = g.getAttribute('position').count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+  g.setAttribute('color', new Float32BufferAttribute(a, 3));
+  return g;
+}
+export const ball = (w = 12, h = 8) => new SphereGeometry(1, w, h);
+const dot = () => new SphereGeometry(1, 6, 4);
+export const box = (w, h, d, r = 0.12) => new RoundedBoxGeometry(w, h, d, 1, r);
+export const cyl = (a, b, h, n = 14) => new CylinderGeometry(a, b, h, n);
+const pill = (r, l) => new CapsuleGeometry(r, l, 2, 7);
+const ring = (r, t, arc = Math.PI * 2) => new TorusGeometry(r, t, 4, arc < 4 ? 7 : 14, arc);
+export const build = (...parts) => mergeGeometries(parts.flat(Infinity));
+
+const INK = '#2a2440', WHITE = '#ffffff';
+/** 두 눈 (+반짝임). 눈 사이 간격 dx, 높이 y, 앞뒤 z, 크기 r */
+const eyes = (dx, y, z, r, color = INK) => [-1, 1].flatMap((k) => [
+  part(dot(), color, [k * dx, y, z], { s: [r, r * 1.25, r * 0.6] }),
+  part(dot(), WHITE, [k * dx + r * 0.3, y + r * 0.45, z + r * 0.5], { s: r * 0.34 }),
+]);
+/** 감은 눈: 아래로 처진 반달 */
+const shutEyes = (dx, y, z, r) => [-1, 1].map((k) => part(ring(r, r * 0.22, Math.PI), INK, [k * dx, y, z], { r: [0, 0, Math.PI] }));
+const cheeks = (dx, y, z, r, c = '#ff9db0') => [-1, 1].map((k) => part(dot(), c, [k * dx, y, z], { s: [r, r * 0.6, r * 0.4] }));
+/** 입: 아치. up=true면 걱정스러운 입(∩) */
+const mouth = (y, z, r, up) => part(ring(r, r * 0.2, Math.PI), INK, [0, y, z], { r: [0, 0, up ? 0 : Math.PI] });
+const brow = (dx, y, z, l, tilt) => [-1, 1].map((k) => part(box(l, l * 0.24, l * 0.24, 0.02), INK, [k * dx, y, z], { r: [0, 0, k * tilt] }));
+
+const heartShape = () => {
+  const h = new Shape();
+  h.moveTo(0, -0.9); h.bezierCurveTo(-0.5, -0.4, -1.05, 0, -1, 0.42); h.bezierCurveTo(-0.95, 0.95, -0.25, 1, 0, 0.5);
+  h.bezierCurveTo(0.25, 1, 0.95, 0.95, 1, 0.42); h.bezierCurveTo(1.05, 0, 0.5, -0.4, 0, -0.9);
+  return new ExtrudeGeometry(h, { depth: 0.3, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.12, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -0.15);
+};
+
+export const ENEMY = {
+  /** 미루기: 느긋한 달팽이 */
+  hw: () => build(
+    part(ball(), '#f3d9a4', [0, 0.3, 0.15], { s: [0.62, 0.3, 1.05] }),
+    part(ball(), '#f3d9a4', [0, 0.75, 0.85], { s: [0.48, 0.55, 0.42] }),
+    part(ball(14, 10), '#d9793f', [0, 1.05, -0.3], { s: [0.62, 0.85, 0.85] }),
+    [-1, 1].map((k) => part(ring(0.5, 0.11), '#f6b26b', [k * 0.52, 1.05, -0.3], { r: [0, Math.PI / 2, 0] })),
+    [-1, 1].map((k) => part(ring(0.2, 0.09), '#f6b26b', [k * 0.6, 1.05, -0.3], { r: [0, Math.PI / 2, 0] })),
+    [-1, 1].map((k) => part(pill(0.06, 0.4), '#f3d9a4', [k * 0.24, 1.4, 0.95], { r: [0, 0, -k * 0.25] })),
+    eyes(0.3, 1.68, 1.02, 0.17), cheeks(0.3, 0.68, 1.18, 0.1), mouth(0.68, 1.26, 0.1, false),
+  ),
+  /** 걱정: 식은땀 흘리는 노란 얼굴 */
+  test: () => build(
+    part(ball(14, 10), '#ffd45e', [0, 1, 0]), eyes(0.34, 1.1, 0.88, 0.17), brow(0.36, 1.48, 0.86, 0.34, -0.45), mouth(0.58, 0.9, 0.2, true),
+    part(ball(), '#9fd8ff', [0, 1.72, 0], { s: [0.82, 0.3, 0.82] }),
+    part(dot(), '#55b9ff', [0.9, 1.35, 0.5], { s: [0.16, 0.24, 0.16] }),
+    [-1, 1].map((k) => part(pill(0.12, 0.3), '#e8a93a', [k * 0.38, 0.14, 0.2], { r: [Math.PI / 2, 0, 0] })),
+  ),
+  /** 딴생각: 둥실 뜬 생각 구름 */
+  alarm: () => build(
+    [[0, 1.05, 0, 0.78], [-0.72, 0.95, 0, 0.52], [0.72, 0.95, 0, 0.52], [-0.36, 1.45, -0.05, 0.5], [0.4, 1.42, -0.05, 0.48], [0, 0.8, -0.35, 0.55]]
+      .map(([x, y, z, s]) => part(ball(12, 9), '#dfe4ff', [x, y, z], { s })),
+    eyes(0.27, 1.12, 0.72, 0.13), mouth(0.86, 0.78, 0.1, false), cheeks(0.48, 0.94, 0.66, 0.11, '#c0a6ff'),
+    part(ball(8, 6), '#c9d0ff', [0.35, 0.3, 0.2], { s: 0.18 }), part(ball(8, 6), '#c9d0ff', [0.55, 0.1, 0.3], { s: 0.1 }),
+  ),
+  /** 지각: 종종걸음 알람 시계 */
+  late: () => build(
+    part(cyl(0.95, 0.95, 0.5, 22), '#ff5a5f', [0, 1.15, 0], { r: [Math.PI / 2, 0, 0] }),
+    part(cyl(0.76, 0.76, 0.54, 22), '#fff6e4', [0, 1.15, 0.02], { r: [Math.PI / 2, 0, 0] }),
+    [-1, 1].map((k) => part(ball(), '#ffd34d', [k * 0.58, 2.02, 0], { s: [0.38, 0.28, 0.38], r: [0, 0, -k * 0.5] })),
+    part(cyl(0.06, 0.06, 0.3, 8), INK, [0, 2.2, 0]),
+    part(box(0.1, 0.5, 0.06, 0.02), INK, [0, 1.38, 0.31]), part(box(0.36, 0.1, 0.06, 0.02), '#ff5a5f', [0.17, 1.17, 0.31]),
+    eyes(0.34, 1.0, 0.3, 0.13), mouth(0.68, 0.31, 0.12, true),
+    [-1, 1].map((k) => part(pill(0.14, 0.24), '#a33a44', [k * 0.45, 0.22, 0.05], { r: [0, 0, k * 0.35] })),
+  ),
+  /** 졸음: 잠자는 모자를 쓴 말랑이 */
+  chalk: () => build(
+    part(ball(14, 10), '#8fb7ff', [0, 0.78, 0], { s: [1.05, 0.8, 0.95] }),
+    shutEyes(0.38, 0.95, 0.88, 0.17), part(dot(), INK, [0, 0.62, 0.92], { s: [0.12, 0.15, 0.08] }), cheeks(0.66, 0.72, 0.74, 0.14),
+    part(new ConeGeometry(0.66, 1.1, 14), '#5b5bd6', [-0.18, 1.85, -0.05], { r: [0, 0, 0.35] }),
+    part(ring(0.6, 0.15), WHITE, [0, 1.42, 0], { r: [Math.PI / 2, 0, 0] }), part(ball(8, 6), WHITE, [-0.4, 2.38, -0.05], { s: 0.2 }),
+  ),
+  /** 게으름: 통나무를 안은 나무늘보 */
+  group: () => build(
+    part(ball(), '#a57c58', [0, 0.75, -0.1], { s: [0.85, 0.75, 0.75] }),
+    part(ball(14, 10), '#b98d66', [0, 1.5, 0.15], { s: [0.72, 0.62, 0.62] }),
+    part(ball(), '#f4dfc0', [0, 1.47, 0.42], { s: [0.56, 0.44, 0.42] }),
+    [-1, 1].map((k) => part(dot(), '#6f4d36', [k * 0.3, 1.53, 0.74], { s: [0.24, 0.13, 0.12], r: [0, 0, k * 0.45] })),
+    eyes(0.25, 1.53, 0.82, 0.09), part(dot(), INK, [0, 1.38, 0.86], { s: [0.12, 0.08, 0.08] }), mouth(1.28, 0.8, 0.11, false),
+    part(cyl(0.3, 0.3, 1.9, 12), '#8a5a3b', [0, 0.5, 0.72], { r: [0, 0, Math.PI / 2] }),
+    [-1, 1].map((k) => part(cyl(0.31, 0.31, 0.06, 12), '#e0b98a', [k * 0.95, 0.5, 0.72], { r: [0, 0, Math.PI / 2] })),
+    [-1, 1].map((k) => part(pill(0.18, 0.5), '#a57c58', [k * 0.55, 0.72, 0.58], { r: [0.9, 0, 0] })),
+  ),
+  /** 보스 '시험 불안': 시험지를 두른 커다란 먹구름 마음 */
+  boss: () => build(
+    part(ball(24, 18), '#6a4fc4', [0, 1.05, 0], { s: [1, 1, 0.92] }),
+    [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i / 8 * Math.PI * 2; return part(ball(10, 7), i % 2 ? '#5a3fb0' : '#7b60d6', [Math.cos(a) * 0.72, 0.32, Math.sin(a) * 0.66], { s: 0.36 }); }),
+    [-1, 1].map((k) => part(ball(12, 9), '#f4f0ff', [k * 0.35, 1.25, 0.76], { s: [0.25, 0.3, 0.16] })),
+    eyes(0.33, 1.2, 0.9, 0.11), brow(0.38, 1.66, 0.78, 0.38, -0.5),
+    part(ball(12, 9), '#2b1c5c', [0, 0.68, 0.84], { s: [0.24, 0.2, 0.1] }), part(ball(8, 6), '#ff8fa3', [0, 0.6, 0.91], { s: [0.13, 0.08, 0.05] }),
+    [-1, 1].map((k) => part(ball(10, 7), '#5a3fb0', [k * 0.98, 0.85, 0.42], { s: [0.22, 0.3, 0.22], r: [0, 0, k * 0.6] })),
+    [[-0.3, 2.02, 0.35], [0.28, 2.1, -0.3], [0.05, 2.2, 0.1]].map(([x, y, r]) => part(new ConeGeometry(0.13, 0.5, 8), '#8f74ea', [x, y, 0], { r: [0, 0, -r] })),
+    [[-1.02, 1.55, 0.3, 0.4], [1.05, 1.5, 0.25, -0.35], [0.75, 1.95, -0.35, 0.25]].flatMap(([x, y, z, r]) => [
+      part(box(0.42, 0.54, 0.05, 0.02), '#fffdf5', [x, y, z], { r: [-0.2, 0, r] }),
+      part(box(0.26, 0.06, 0.03, 0.01), '#ff4d5e', [x, y + 0.12, z + 0.05], { r: [-0.2, 0, r] }),
+      part(box(0.28, 0.04, 0.03, 0.01), '#9aa3c7', [x, y - 0.03, z + 0.05], { r: [-0.2, 0, r] }),
+    ]),
+    part(dot(), '#6cc8ff', [0.72, 1.72, 0.55], { s: [0.1, 0.16, 0.1] }),
+  ),
+};
+export const BURST = { hw: '#f6b26b', test: '#ffd45e', alarm: '#dfe4ff', late: '#ff6b6f', chalk: '#8fb7ff', group: '#b98d66', boss: '#9a80ff' };
+
+/** 사람: 머리가 큰 장난감 인형. o = {skin, hair, top, bottom, extra[]} */
+function person(o) {
+  const skin = o.skin || '#ffd9b8';
+  return build(
+    [-1, 1].map((k) => part(pill(0.17, 0.22), o.bottom, [k * 0.22, 0.34, 0])),
+    [-1, 1].map((k) => part(ball(8, 6), o.shoe || '#3a3350', [k * 0.22, 0.12, 0.08], { s: [0.19, 0.12, 0.27] })),
+    part(pill(0.4, 0.3), o.top, [0, 0.9, 0], { s: [1, 1, 0.85] }),
+    [-1, 1].map((k) => part(pill(0.12, 0.34), o.top, [k * 0.48, 0.92, 0.04], { r: [0, 0, k * 0.4] })),
+    [-1, 1].map((k) => part(ball(8, 6), skin, [k * 0.6, 0.66, 0.06], { s: 0.13 })),
+    part(ball(14, 10), skin, [0, 1.85, 0], { s: [0.68, 0.64, 0.62] }),
+    part(ball(14, 9), o.hair, [0, 2.02, -0.1], { s: [0.74, 0.62, 0.66] }),
+    o.old ? shutEyes(0.25, 1.82, 0.6, 0.09) : eyes(0.25, 1.8, 0.58, 0.1),
+    cheeks(0.42, 1.66, 0.5, 0.1), mouth(1.64, 0.59, 0.08, false),
+    o.extra || [],
+  );
+}
+const bangs = (c) => [-0.3, 0, 0.3].map((x) => part(ball(8, 6), c, [x, 2.2, 0.42], { s: [0.24, 0.16, 0.2], r: [0, 0, -x] }));
+export const PERSON = {
+  /** 나(그리고 에코): 책가방 멘 학생 */
+  kid: () => person({ hair: '#3b2a24', top: '#3f7bff', bottom: '#2c3566', shoe: '#ffffff', extra: [
+    bangs('#3b2a24'),
+    part(box(0.72, 0.82, 0.4, 0.14), '#ff8a3c', [0, 1.02, -0.5]), part(box(0.5, 0.3, 0.14, 0.06), '#ffc15e', [0, 0.84, -0.72]),
+    [-1, 1].map((k) => part(box(0.1, 0.6, 0.1, 0.03), '#ff8a3c', [k * 0.24, 1.06, 0.33])),
+    part(ball(16, 8), '#ffd34d', [0, 2.34, -0.06], { s: [0.66, 0.34, 0.62] }), part(box(0.72, 0.08, 0.42, 0.03), '#ffb52e', [0, 2.3, 0.56], { r: [0.2, 0, 0] }),
+  ] }),
+  teacher: () => person({ hair: '#5a3a2a', top: '#2fa67a', bottom: '#41506b', extra: [
+    bangs('#5a3a2a'), part(ball(10, 8), '#5a3a2a', [0, 2.62, -0.25], { s: 0.27 }),
+    [-1, 1].map((k) => part(ring(0.17, 0.03), '#ffe7a0', [k * 0.25, 1.8, 0.66])), part(box(0.14, 0.03, 0.03, 0.01), '#ffe7a0', [0, 1.82, 0.7]),
+    part(box(0.5, 0.62, 0.12, 0.03), '#ff6b8a', [0.42, 0.88, 0.42], { r: [0, -0.3, -0.15] }),
+  ] }),
+  child: () => person({ hair: '#7a4a2c', top: '#ff8fb8', bottom: '#ff8fb8', extra: [bangs('#7a4a2c'), [-1, 1].map((k) => part(ball(9, 7), '#7a4a2c', [k * 0.82, 1.95, -0.1], { s: [0.2, 0.32, 0.2] })), [-1, 1].map((k) => part(ball(6, 5), '#ffe066', [k * 0.72, 2.16, 0], { s: 0.12 }))] }),
+  elder: () => person({ old: true, hair: '#e6e6ee', top: '#9a7bd0', bottom: '#6b6480', extra: [part(ball(10, 8), '#e6e6ee', [0, 2.6, -0.2], { s: 0.24 }), part(cyl(0.05, 0.05, 1.3, 8), '#8a5a3b', [0.75, 0.65, 0.25]), part(ring(0.13, 0.05, Math.PI), '#8a5a3b', [0.62, 1.3, 0.25])] }),
+  friend: () => person({ hair: '#26304f', top: '#ffb52e', bottom: '#3c7d6b', extra: [bangs('#26304f'), part(box(0.66, 0.44, 0.04, 0.01), '#fff3d0', [0, 0.95, 0.55], { r: [-0.5, 0, 0] })] }),
+};
+
+export const ITEM = {
+  gem: () => build(part(new OctahedronGeometry(1), '#37e39b', [0, 0, 0], { s: [0.75, 1.15, 0.75] })),
+  milk: () => build(part(box(0.95, 1.2, 0.95, 0.08), '#ffffff', [0, 0, 0]), part(new CylinderGeometry(0.1, 0.72, 0.5, 4), '#58b7ff', [0, 0.82, 0], { r: [0, Math.PI / 4, 0] }), part(box(0.99, 0.42, 0.99, 0.05), '#58b7ff', [0, -0.05, 0])),
+  litter: () => build(part(cyl(0.62, 0.45, 1.3, 14), '#ffffff', [0, 0, 0], { r: [0, 0, 1.1] }), part(cyl(0.58, 0.52, 0.5, 14), '#ff7f6b', [0, 0, 0], { r: [0, 0, 1.1] }), part(cyl(0.06, 0.06, 1, 6), '#58b7ff', [-0.85, 0.5, 0], { r: [0, 0, 1.1] })),
+  pot: () => build(part(cyl(0.62, 0.42, 0.85, 14), '#d9793f', [0, -0.25, 0], { r: [0, 0, 0.5] }), part(ball(8, 6), '#4fbf67', [-0.5, 0.45, 0], { s: [0.4, 0.3, 0.3], r: [0, 0, 0.8] }), part(ball(8, 6), '#4fbf67', [0, 0.65, 0.1], { s: [0.4, 0.28, 0.3] }), part(ball(8, 6), '#ff8fb8', [-0.4, 0.95, 0], { s: 0.28 })),
+  toy: () => build(part(ball(12, 9), '#c98a55', [0, -0.35, 0], { s: [0.62, 0.6, 0.55] }), part(ball(12, 9), '#c98a55', [0, 0.45, 0], { s: 0.55 }), [-1, 1].map((k) => part(ball(8, 6), '#c98a55', [k * 0.42, 0.88, 0], { s: 0.22 })), part(ball(8, 6), '#f4dfc0', [0, 0.34, 0.45], { s: [0.26, 0.2, 0.16] }), eyes(0.2, 0.55, 0.47, 0.07), [-1, 1].map((k) => part(ball(8, 6), '#c98a55', [k * 0.5, -0.65, 0.3], { s: 0.24 }))),
+  /** 내 공격: 앞(+z)으로 날아가는 연필 */
+  pencil: () => build(part(cyl(0.3, 0.3, 1.7, 6), WHITE, [0, 0, -0.2], { r: [Math.PI / 2, 0, 0] }), part(new ConeGeometry(0.3, 0.6, 6), '#ffe9c9', [0, 0, 0.95], { r: [Math.PI / 2, 0, 0] }), part(cyl(0.31, 0.31, 0.3, 6), '#ff8fa3', [0, 0, -1.15], { r: [Math.PI / 2, 0, 0] })),
+  orb: () => build(part(box(0.7, 0.7, 1.7, 0.12), '#d8ff3c', [0, 0, 0]), part(box(0.74, 0.74, 0.5, 0.1), '#ff8a1f', [0, 0, -0.75]), part(box(0.4, 0.4, 0.4, 0.06), '#fff6c9', [0, 0, 1.0])),
+  /** 짜증 폭탄: 뾰족한 빨간 덩어리 */
+  anger: () => build(part(new IcosahedronGeometry(1, 1), '#ff3b4e', [0, 0, 0], { s: 0.8 }), [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0.7, -0.5, 0.5], [-0.7, -0.5, 0.5]].map(([x, y, z]) => part(new ConeGeometry(0.26, 0.6, 6), '#ffb03b', [x * 0.9, y * 0.9, z * 0.9], { r: [Math.atan2(z, 1) + (z ? Math.PI / 4 * Math.sign(z) : 0), 0, -Math.atan2(x, y || 0.0001)] }))),
+  heart: () => build(part(heartShape(), '#ff6fa3')),
+  bang: () => build(part(new CylinderGeometry(0.3, 0.17, 1.1, 10), '#ffd34d', [0, 0.35, 0]), part(ball(8, 6), '#ffd34d', [0, -0.55, 0], { s: 0.24 })),
+  arrow: () => build(part(new ConeGeometry(0.8, 1, 4), WHITE, [0, 0, 0], { r: [Math.PI, 0, 0] })),
+  gift: () => build(part(box(1.3, 1, 1.3, 0.08), '#ff7fa8', [0, 0, 0]), part(box(1.36, 1.04, 0.28, 0.03), '#ffe066', [0, 0, 0]), part(box(0.28, 1.04, 1.36, 0.03), '#ffe066', [0, 0, 0]), [-1, 1].map((k) => part(ring(0.24, 0.09), '#ffe066', [k * 0.25, 0.68, 0]))),
+  cube: () => build(part(new BoxGeometry(1, 1, 1), WHITE)),
+};
