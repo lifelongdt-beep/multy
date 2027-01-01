@@ -23,7 +23,8 @@ function start() {
   let { echoes, runs } = loadEchoes(storage), state = 'menu', sim = new Sim({ seed: 1, echoes: [] });
   let last = performance.now(), acc = 0, slow = 0, endWait = 0, now = 0, lost = false;
   const cap = Math.min(2, window.devicePixelRatio || 1), base = { p: null };
-  let scaler = new Scaler(cap), saved = true;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), scaler = new Scaler(cap);
+  let saved = true;
 
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
@@ -95,7 +96,7 @@ function start() {
       if (slow > 0) slow -= dt;
       view.sync(sim, now, dt); if (state === 'play') hud.update(sim, dt);
     } else if (state === 'menu') { now += ms; view.sync(sim, now, dt); }
-    const k = state === 'play' ? view.shake * 0.018 : 0;
+    const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다
     camera.position.set(base.p.x + (Math.random() - 0.5) * k, base.p.y + (Math.random() - 0.5) * k, base.p.z);
     gfx.render();
   }
