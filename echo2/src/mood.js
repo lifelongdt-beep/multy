@@ -27,6 +27,11 @@ export const idle = (now, seed = 0) => easy(now + seed * 2377);
 /** 시작 화면에서는 여러 표정을 차례로 보여 준다 */
 export const show = loop([['smile', 2200], ['wink', 1000], ['smile', 1200], ['happy', 1700], ['smile', 1000], ['star', 1600], ['calm', 1400], ['smile', 900], ['wow', 1100], ['brave', 1500]]);
 
+/** 공부할 때: 책을 보다가 알겠다 싶으면 눈이 반짝인다 */
+export const study = loop([['calm', 1100], ['smile', 800], ['star', 900], ['calm', 900], ['happy', 800]]);
+/** 가르칠 때: 설명하고, 잘했다고 웃어 준다 */
+export const teach = loop([['smile', 1200], ['happy', 900], ['wow', 500], ['smile', 1000], ['wink', 700]]);
+
 /** 내 표정. s: {ouch, cheer, treat} 방금 있었던 일이 남은 시간, still: 가만히 서 있은 시간 */
 export function heroFace(sim, s, still, now) {
   const p = sim.player;
@@ -34,6 +39,7 @@ export function heroFace(sim, s, still, now) {
   if (s.ouch > 0) return 'ouch';
   if (s.cheer > 0) return 'happy';
   if (s.treat > 0) return 'star';
+  if (sim.helperShield?.()) return study(now);
   const near = (o, r) => Math.hypot(o.x - p.x, o.y - p.y) < r;
   if (sim.hazards.some((h) => h.state === 'warn' && near(h, (h.r || 40) + 26)) || sim.enemies.some((e) => e.warn && near(e, e.r + 70))) return 'wow';
   if (p.hp < p.maxhp * 0.3) return 'worry';

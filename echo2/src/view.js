@@ -10,9 +10,10 @@ import { Walker } from './motion.js';
 import { POSE, shared, surfaceMaterial } from './surface.js';
 import { SAY } from './words.js';
 import { poseCode } from './faces.js';
-import { echoFace, heroFace, hurtFace, idle, Mood, rescueFace, show } from './mood.js';
+import { echoFace, heroFace, hurtFace, idle, Mood, rescueFace, show, teach } from './mood.js';
 import { FLOATS, FORM, FORM_IDS } from './forms.js';
 import { LEG_LENGTH, REAL_ENEMY, REAL_PERSON } from './real.js';
+import { TEACHER } from './rules.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
 const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.7, 0.85, 0.85), tint = new Color();
@@ -35,6 +36,8 @@ const FX = {
 };
 export const FX_KINDS = Object.keys(FX);
 
+const FALL = 0.45;   // 예고 시간이 이만큼 지난 뒤에야 떨어지는 것이 보인다 (1편과 같다)
+const LETTERS = ['letterA', 'letter1', 'plus'], INK = ['#ff9a1f', '#2f95ff', '#ff4f8b', '#17b868'];   // 공부할 때 책에서 떠오르는 글자
 const REST = { phase: 0, amp: 0, yaw: 0, h: 0, tilt: 0 };
 
 export class View {
@@ -58,12 +61,13 @@ export class View {
     this.item = {};
     for (const k of ['milk', 'litter', 'pot', 'toy', 'gift']) this.item[k] = pool(ITEM[k](), m.toy, 12, { shadow: true });
     this.item.gem = pool(ITEM.gem(), m.shiny, 400);
-    for (const k of ['anger', 'heart', 'bang', 'arrow', 'orb']) this.item[k] = pool(ITEM[k](), lit, k === 'orb' ? 80 : 120, { order: 4 });
+    this.item.book = pool(ITEM.book(), m.toy, 2, { shadow: true });
+    for (const k of ['anger', 'heart', 'bang', 'arrow', 'orb', ...LETTERS]) this.item[k] = pool(ITEM[k](), lit, k === 'orb' ? 80 : 120, { order: 4 });
     this.bullet = pool(ITEM.pencil(), lit, 500);
     this.shotOut = pool(new SphereGeometry(1, 10, 8), glow(9), 320, { order: 9 }); this.shotIn = pool(new SphereGeometry(1, 8, 6), glow(10), 320, { order: 10 });
     this.bits = pool(ITEM.cube(), lit, 260);
     this.sign = new Mesh(clinicSign(), m.room); this.sign.castShadow = true; this.sign.visible = false; scene.add(this.sign);   // 보건실 표지판
-    this.skin = 'toy'; this.reset();
+    this.skin = 'toy'; this.sky = () => 600; this.reset();   // sky(y): 화면 위로 벗어나는 높이 (카메라가 정해지면 바뀐다)
   }
 
   /** 사실적 스킨 모양을 하나씩 빚는다 (한 번만). 화면이 멈추지 않도록 사이사이 쉰다 */
@@ -125,7 +129,7 @@ export class View {
   _gait(id, x, y, dt, rest) { return (this.walkers[id] ||= new Walker(LEG[this.skin])).step(x, y, dt, rest); }
   /** 말풍선이 뜨는 높이 (머리 바로 위) */
   get top() { return this.skin === 'real' ? 82 : 76; }
-  say(x, y, text, tone = '') { this.talk.push({ x, y, h: this.top, text, tone }); }
+  say(x, y, text, tone = '', h = this.top) { this.talk.push({ x, y, h, text, tone }); }
 
   /** 다리를 다친 친구를 보건실까지: 친구, 가는 길 화살표, 도착 자리, 표지판, 보건 선생님 */
   _clinic(es, sim, now, dt, toPlayer, pulse) {
@@ -171,8 +175,13 @@ export class View {
     const pulse = 0.5 + 0.5 * Math.sin(now / 200), me = this.hero.step(p.x, p.y, dt), happy = this.cheer > 0;
     for (const k of ['cheer', 'ouch', 'treat']) this[k] = Math.max(0, this[k] - dt);
     const mine = stage ? show(now) : heroFace(sim, this, this.hero.still, now), big = stage ? 2.1 : 1, wave = happy || (stage && mine === 'happy');
-    const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2;
-    this._person(this.person.kid, p.x, p.y, me, { pose: wave ? POSE.cheer : POSE.none, h: wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0, color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
+    const study = !stage && sim.helperShield(), blink = !study && p.inv > 0 && Math.floor(p.inv / 5) % 2;
+    this._person(this.person.kid, p.x, p.y, me, { pose: wave ? POSE.cheer : study ? POSE.hold : POSE.none, h: wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0, color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
+    if (study && !wave) {   // 공부 시간: 책을 펼쳐 들고, 글자가 책에서 떠오른다
+      const c = Math.sin(me.yaw), s = Math.cos(me.yaw), bx = p.x + c * 15, by = p.y + s * 15; add('book', bx, by, 25 + pulse, 10, me.yaw, 0.35);
+      const z = sim.helper, L = 9;   // 얼굴을 가리지 않게 글자는 원 안쪽을 빙 둘러 떠오른다
+      for (let i = 0; i < L; i++) { const t = now / 3000 + i * 0.37, u = t % 1, n = Math.floor(t) + i, g = i * Math.PI * 2 / L + now / 9000; add(LETTERS[n % 3], z.x + Math.cos(g) * z.r * 0.78, z.y + Math.sin(g) * z.r * 0.78, 6 + 46 * u, 8.5 * Math.min(1, 5 * u, 3 * (1 - u)), Math.sin(now / 500 + i) * 0.5, LEAN.toy, 0, tint.set(INK[(n + i) % 4])); }
+    }
     fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
@@ -211,10 +220,12 @@ export class View {
     const hp = sim.helper;
     if (hp) {
       const a = hp.state === 'wait' ? 1 : clamp(hp.fade / 25, 0, 1), bye = hp.state !== 'wait';
-      fl.ring(hp.x, hp.y, hp.r, sim.helperShield() ? 5 : 3, '#ffd34d', a, 1, 0.28);
-      if (hp.prog > 0 && !bye) fl.ring(hp.x, hp.y, hp.r - 6, 5, '#2fe08a', 1, hp.prog / hp.need);
-      this._person(this.person.teacher, hp.x, hp.y, REST, { yaw: toPlayer(hp.x, hp.y) * 0.5, pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a), face: this._face('teacher', bye ? 'happy' : hp.prog > 0 ? 'calm' : idle(now, 9)) });
-      if (!bye && hp.t % 420 < 260 && hp.prog === 0) this.say(hp.x, hp.y, SAY.teacher);
+      const safe = sim.helperShield(), guard = hp.guard > 0;   // guard: 선물을 준 뒤 더 지켜 주는 동안
+      fl.ring(hp.x, hp.y, hp.r, safe ? 6 : 3, '#ffd34d', a, 1, safe ? 0.3 : 0.2);
+      if (safe) fl.ring(hp.x, hp.y, hp.r + 6 + 3 * pulse, 2, '#fff1b0', 0.5 + 0.4 * pulse);
+      if (guard) fl.ring(hp.x, hp.y, hp.r - 8, 5, '#4cc3ff', 1, hp.guard / (TEACHER.guard * TICK)); else if (hp.prog > 0 && !bye) fl.ring(hp.x, hp.y, hp.r - 8, 5, '#2fe08a', 1, hp.prog / hp.need);
+      this._person(this.person.teacher, hp.x, hp.y, REST, { yaw: toPlayer(hp.x, hp.y) * 0.5 + (safe ? Math.sin(now / 420) * 0.12 : 0), pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a), face: this._face('teacher', bye ? 'happy' : safe ? teach(now) : idle(now, 9)) });
+      if (!bye) this.say(hp.x, hp.y, !safe ? (hp.t % 240 < 140 ? SAY.teacher : SAY.shield) : guard ? `${SAY.safe} ${Math.ceil(hp.guard / TICK)}` : SAY.gift, safe ? 'happy' : '', this.top * 1.5);   // 무엇을 하는 원인지 늘 머리 위에
       if (hp.state === 'done') add('heart', hp.x, hp.y, 64, 7 * a, 0);
     }
 
@@ -249,7 +260,9 @@ export class View {
 
     // 위험 예고: 짜증 폭탄
     for (const h of sim.hazards) if (h.kind === 'drop') {
-      if (h.state === 'warn') { const k = clamp(h.t / h.warn, 0, 1); this.danger.ring(h.x, h.y, h.r, 3, '#ff3b4e', 1, 1, 0.2); this.danger.ring(h.x, h.y, h.r * k, 2, '#ff3b4e', 0.75, 1, 0.5); add('anger', h.x, h.y, 14 + 300 * (1 - k) * (1 - k), 13, now / 120, 0, now / 200); }
+      if (h.state === 'warn') { const k = clamp(h.t / h.warn, 0, 1); this.danger.ring(h.x, h.y, h.r, 3, '#ff3b4e', 1, 1, 0.2); this.danger.ring(h.x, h.y, h.r * k, 2, '#ff3b4e', 0.75, 1, 0.5); this.contact.blob(h.x, h.y, 8 + 14 * k, '#14100f', 0.12 + 0.33 * k);
+        // 먼저 빨간 원과 그림자만. 그다음 화면 위쪽 바깥에서 들어와 점점 빠르게 떨어진다 (가까이 지날 때 너무 커 보이지 않게 작게 시작)
+        const f = (k - FALL) / (1 - FALL), up = 1 - f * (0.35 + 0.65 * f); if (f > 0) add('anger', h.x, h.y, 14 + (this.sky(h.y) + 14) * up, 13 * (1 - 0.5 * up), now / 120, 0, now / 200); }
       else { const k = h.t / 18; this.danger.ring(h.x, h.y, h.r * (1 + k * 0.3), 6, '#ff8a5c', 1 - k, 1, 0.5); }
     }
 

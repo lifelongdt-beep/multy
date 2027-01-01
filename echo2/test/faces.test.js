@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import EchoSim from '../../src/sim.js';
 import { blinkOf, FACE, poseCode } from '../src/faces.js';
-import { echoFace, heroFace, HOLD, hurtFace, idle, Mood, rescueFace, show } from '../src/mood.js';
+import { echoFace, heroFace, HOLD, hurtFace, idle, Mood, rescueFace, show, study, teach } from '../src/mood.js';
 import { PERSON } from '../src/models.js';
 import { REAL_PERSON } from '../src/real.js';
 import { POSE, RIG } from '../src/surface.js';
@@ -78,3 +78,8 @@ test('사람은 2등신: 머리가 키의 절반쯤이다', () => {
   }
 });
 test('나를 밝게 번지게 하는 흰 윤곽선을 쓰지 않는다', () => { assert.ok(!/LINE = \{ hero: \[\['#f/i.test(fs.readFileSync(new URL('../src/view.js', import.meta.url), 'utf8'))); });
+
+test('공부 구역 안에서는 나와 선생님이 여러 표정으로 배우고 가르친다', () => {
+  const learn = new Set(), t = new Set(); for (let now = 0; now < 9000; now += 100) { learn.add(study(now)); t.add(teach(now)); }
+  for (const s of [learn, t]) { assert.ok(s.size >= 3); for (const f of s) assert.ok(f in FACE, f); }
+});

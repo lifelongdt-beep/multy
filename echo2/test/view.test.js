@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene } from 'three';
+import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three';
 import EchoSim from '../../src/sim.js';
 import { View, FX_KINDS } from '../src/view.js';
+import { fitCamera, S, skyline } from '../src/coords.js';
 import { EVENTS } from '../src/events.js';
 import { SAY } from '../src/words.js';
 
+const { TUNING } = EchoSim;
 const src = fs.readFileSync(new URL('../../src/sim.js', import.meta.url), 'utf8');
 
 test('규칙이 만드는 모든 이펙트를 화면이 처리한다', () => {
@@ -65,4 +67,20 @@ test('다리를 다친 친구에게 목적지·길 안내·말풍선·진행률�
   }
   assert.ok(done, '보건실에 도착'); assert.ok(arrows > 100); assert.ok(last > 0.9);
   for (const s of ['wait', SAY.hurt, SAY.near, SAY.healed]) assert.ok(said.has(s), s);
+});
+
+test('떨어지는 돌: 예고 초반에는 원과 그림자만 보이고, 화면 위 바깥에서 들어와 점점 빠르게 떨어진다', () => {
+  for (const [aspect, y] of [[390 / 844, 90], [390 / 844, 320], [390 / 844, 590], [844 / 390, 320], [320 / 568, 590]]) {
+    const sim = new EchoSim.Sim({ seed: 1, echoes: [], world: 'school' }), view = new View(new Scene()), camera = new PerspectiveCamera(30, 1, 1, 400);
+    fitCamera(camera, aspect, 0.1, 0.1); view.sky = skyline(camera);
+    const h = { kind: 'drop', x: 200, y, r: TUNING.dropR, state: 'warn', t: 0, warn: TUNING.dropWarn }, rock = view.item.anger.mesh, m = new Matrix4(), at = new Vector3(), high = []; sim.hazards.push(h);
+    for (; h.t <= h.warn; h.t++) {
+      view.sync(sim, h.t * 16.7, 1); assert.ok(view.danger.mesh.count >= 1, '빨간 원은 처음부터 보인다');
+      if (h.t <= h.warn * 0.45) { assert.equal(rock.count, 0, `${h.t}틱에 벌써 돌이 보임`); continue; }
+      assert.equal(rock.count, 1); rock.getMatrixAt(0, m); at.setFromMatrixPosition(m); high.push(at.y / S);
+      if (high.length === 1) { at.y -= 13 * S; assert.ok(at.project(camera).y > 0.9, `화면 안에서 갑자기 나타남 ${at.y}`); }
+    }
+    const drop = high.slice(1).map((v, i) => high[i] - v); assert.ok(high.length >= 30); assert.ok(Math.abs(high.at(-1) - 14) < 0.5, '바닥에 닿으며 끝난다');
+    for (let i = 1; i < drop.length; i++) assert.ok(drop[i] > drop[i - 1], '갈수록 빨라진다');
+  }
 });

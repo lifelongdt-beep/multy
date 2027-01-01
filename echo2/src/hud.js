@@ -82,14 +82,15 @@ export function createHud({ onPick, input }) {
     },
     skin(name, progress = 1) {
       for (const b of document.querySelectorAll('[data-skin]')) b.setAttribute('aria-pressed', String(b.dataset.skin === name));
-      const busy = progress < 1; $('play').disabled = busy; text('play', busy ? `${UI.loading} ${Math.round(progress * 100)}%` : UI.play);
+      document.querySelector('[data-fx="fur"]').disabled = name !== 'real';   // 장난감 그림에는 털이 없다
+      const busy = progress < 1; document.querySelector('#settings [data-skin="real"]').textContent = busy ? `${Math.round(progress * 100)}%` : SKINS.real; $('play').disabled = busy; text('play', busy ? `${UI.loading} ${Math.round(progress * 100)}%` : UI.play);
     },
     switches(gfx, onChange) {
-      for (const [k, name] of Object.entries(EFFECTS)) {
-        const l = el('label', 'sw'), i = el('input'); i.type = 'checkbox'; i.checked = gfx.flags[k]; i.dataset.fx = k;
-        i.addEventListener('change', () => { gfx.set(k, i.checked); onChange(); }); l.append(el('span', '', name), i); $('effects').append(l);
-      }
-      $('allfx').addEventListener('click', () => { const on = !Object.values(gfx.flags).every(Boolean); document.querySelectorAll('[data-fx]').forEach((i) => { i.checked = on; gfx.set(i.dataset.fx, on); }); onChange(); });
+      const chip = (icon, name, tap) => { const b = el('button', 'chip'); b.type = 'button'; b.append(el('span', '', icon), el('small', '', name)); b.addEventListener('click', () => { tap(); paint(); onChange(); }); $('effects').append(b); return b; };
+      const every = () => Object.values(gfx.flags).every(Boolean), press = (b, on) => b.setAttribute('aria-pressed', String(on));
+      const list = Object.entries(EFFECTS).map(([k, [icon, name]]) => { const b = chip(icon, name, () => gfx.set(k, !gfx.flags[k])); b.dataset.fx = k; return b; });
+      const all = chip('✅', UI.all, () => { const on = !every(); for (const k of Object.keys(EFFECTS)) gfx.set(k, on); }); all.id = 'allfx';
+      const paint = () => { for (const b of list) press(b, gfx.flags[b.dataset.fx]); press(all, every()); }; paint();
     },
     text,
   };

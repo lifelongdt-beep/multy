@@ -3,7 +3,8 @@ import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import EchoSim from '../../src/sim.js';
 import '../../src/audio.js';
 import '../../src/music.js';
-import { fitCamera, toWorld } from './coords.js';
+import { Sim } from './rules.js';
+import { fitCamera, skyline, toWorld } from './coords.js';
 import { loadEchoes, loadLook, saveEchoes, saveLook } from './store.js';
 import { Scaler } from './scaler.js';
 import { View } from './view.js';
@@ -13,7 +14,7 @@ import { createHud, $ } from './hud.js';
 import { soundOf } from './events.js';
 import { BOSS, SYNERGY, UI } from './words.js';
 
-const { Sim, TICK, MAX_ECHOES } = EchoSim, { Sfx, Music } = window;
+const { TICK, MAX_ECHOES } = EchoSim, { Sfx, Music } = window;
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 
 function start() {
@@ -25,14 +26,16 @@ function start() {
   let last = performance.now(), acc = 0, slow = 0, endWait = 0, now = 0, lost = false;
   const cap = Math.min(2, window.devicePixelRatio || 1), base = { p: null };
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), scaler = new Scaler(cap);
-  let saved = true;
+  let saved = true, options = false, sample = null;
 
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    // 그래픽 옵션이 열려 있으면 그 막대 위로 교실 전체가 보이게 물러난다
     // 세로 화면은 알림 한 줄을 경기장 위에, 카드 줄을 경기장 아래에 비워 둔다 (가로 화면은 옆이 비어 있다)
     const wide = w / h >= 1.2, head = wide ? 62 : 94, foot = wide ? 16 : 86 + (parseFloat(getComputedStyle($('fps')).paddingBottom) || 0);
-    const d = fitCamera(camera, w / h, Math.min(0.2, head / h), Math.min(0.2, foot / h));
-    base.p = camera.position.clone(); gfx.resize(w, h, scaler.ratio, d);
+    const bar = options && !wide ? h - $('settings').getBoundingClientRect().top + 4 : 0;
+    const d = fitCamera(camera, w / h, Math.min(0.2, head / h), Math.max(Math.min(0.2, foot / h), Math.min(0.34, bar / h)));
+    base.p = camera.position.clone(); view.sky = skyline(camera); gfx.resize(w, h, scaler.ratio, d);
   }
   addEventListener('resize', resize); resize();
   const spot = new Vector3(), at = (x, y, h) => { const q = toWorld(x, y, h); spot.set(q.x, q.y, q.z).project(camera); return { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight }; };
@@ -47,10 +50,24 @@ function start() {
     if (want !== gfx.skin) await gfx.setSkin(want); hud.skin(want);
   }
 
+  /** 그래픽 옵션용 한 장면: 여러 적이 둘러싼 순간에서 멈춰 있다 (효과마다 무엇이 바뀌는지 보이도록) */
+  function preview() {
+    const s = new Sim({ seed: 64, echoes: [], world: 'school' });
+    while (s.tick < 1800 && !s.over) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
+    s.player.inv = 0; return s;
+  }
+  /** 그래픽 옵션 열고 닫기. 놀던 중이면 멈춘 그 장면을, 시작 화면이면 미리보기 장면을 보여 준다 */
+  function setOptions(on) {
+    if (on === options) return;
+    options = on; hud.show('settings', on); document.body.classList.toggle('options', on);
+    if (state === 'menu') { view.reset(); if (on) sample ||= preview(); }
+    resize();
+  }
+
   function go(next) {
-    state = next; input.clear(); document.body.dataset.state = next;
+    setOptions(false); state = next; input.clear(); document.body.dataset.state = next;
     for (const s of ['menu', 'paused', 'end']) hud.show(s, s === next);
-    hud.show('hud', next === 'play' || next === 'paused'); if (next !== 'play') hud.show('settings', false);
+    hud.show('hud', next === 'play' || next === 'paused');
     last = performance.now();
   }
   const menuInfo = () => hud.text('menuinfo', echoes.length ? `👥 ${echoes.length}` : UI.first);
@@ -109,18 +126,19 @@ function start() {
       } else if ((endWait -= dt) <= 0) { endWait = 0; finish(); }
       if (slow > 0) slow -= dt;
       view.sync(sim, now, dt); if (state === 'play') { hud.update(sim, dt); hud.mission(view.mission); hud.talk(view.talk, at, { x: sim.player.x, y: sim.player.y, h: view.top }); }
-    } else if (state === 'menu') { now += ms; view.sync(sim, now, dt, true); }
+    } else if (state === 'menu') { now += ms; if (options) view.sync(sample, now, dt); else view.sync(sim, now, dt, true); }
+    else if (options) view.sync(sim, now, 0);   // 멈춘 장면에도 외곽선·털 스위치가 바로 보이게
     const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다
     camera.position.set(base.p.x + (Math.random() - 0.5) * k, base.p.y + (Math.random() - 0.5) * k, base.p.z);
     gfx.render();
   }
 
   hud.switches(gfx, () => saveLook(storage, { skin: want, flags: gfx.flags })); hud.skins(skin); skin(want);
-  for (const [id, fn] of Object.entries({ play, again: play, resume, quit: menu, home: menu, pause, gear: () => hud.show('settings', $('settings').hidden), gear2: () => hud.show('settings', $('settings').hidden), closeset: () => hud.show('settings', false) })) $(id).addEventListener('click', fn);
+  for (const [id, fn] of Object.entries({ play, again: play, resume, quit: menu, home: menu, pause, gear: () => setOptions(true), gear2: () => setOptions(true), closeset: () => setOptions(false) })) $(id).addEventListener('click', fn);
   const sound = () => { const off = Sfx.isMuted(); hud.text('sound', off ? '🔇' : '🔊'); $('sound').setAttribute('aria-label', off ? UI.soundOff : UI.soundOn); }; sound();
   $('sound').addEventListener('click', () => { Sfx.setMuted(!Sfx.isMuted()); sound(); });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' || e.code === 'KeyP') { if (state === 'play') pause(); else resume(); }
+    if (e.key === 'Escape' || e.code === 'KeyP') { if (options) setOptions(false); else if (state === 'play') pause(); else resume(); }
     else if (['1', '2', '3'].includes(e.key) && sim.choices) pick(sim.choices, +e.key - 1);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });

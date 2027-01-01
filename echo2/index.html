@@ -62,8 +62,14 @@
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 15px; background: #ecdfc6; } .seg button { min-height: 40px; border-radius: 12px; background: none; font-size: 15px; } .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 2px 0 #33244a33; font-weight: 800; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .note { font-size: 13px; } #endtext { font-size: 20px; font-weight: 700; } #endstats { white-space: pre-wrap; } #endsave { color: #b3243a; font-size: 13px; } #endsave:empty { display: none; }
-  #settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; } #settings .panel { width: min(88vw, 330px); text-align: left; max-height: 90vh; overflow: auto; }
-  .sw { display: flex; justify-content: space-between; align-items: center; min-height: 42px; border-bottom: 1px solid #33244a1f; cursor: pointer; } .sw input { width: 24px; height: 24px; accent-color: var(--green); }
+  /* 그래픽 옵션: 게임 화면을 보면서 고르도록 아래쪽(가로 화면은 오른쪽) 빈 자리에 낮게 놓고, 다른 창은 잠시 숨긴다 */
+  #settings { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); width: min(calc(100% - 12px), 430px); padding: 6px; border-radius: 16px; background: #fff8eaf2; box-shadow: 0 2px 0 #33244a66; }
+  .shead { display: flex; gap: 6px; margin-bottom: 5px; } #settings .seg { flex: 1; margin: 0; padding: 3px; border-radius: 12px; } #settings .seg button { min-height: 38px; border-radius: 10px; font-size: 14px; } #closeset { flex: none; width: 52px; border-radius: 12px; background: var(--green); color: #fff; font-size: 20px; }
+  #effects { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; } .chip { height: 44px; min-width: 0; padding: 0; border-radius: 11px; background: var(--green); color: #fff; line-height: 1.2; } .chip span { display: block; font-size: 16px; } .chip small { display: block; font-size: 11px; letter-spacing: -.2px; }
+  .chip[aria-pressed="false"] { background: #e6d8bd; color: #6a5b78; } .chip[aria-pressed="false"] span { filter: grayscale(1); opacity: .45; }
+  .chip:disabled { opacity: .4; cursor: default; }
+  body.options #menu, body.options #paused, body.options #hud, body.options #talk { display: none; }
+  @media (min-aspect-ratio: 6/5) { #settings { left: calc(50vw + 33vh); bottom: auto; top: 50%; transform: translateY(-50%); width: min(230px, calc(50vw - 33vh - env(safe-area-inset-right, 0px) - 10px)); } #effects { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); } #allfx { grid-column: 1 / -1; } }
   #fps { position: fixed; left: 50%; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%); font-size: 10px; line-height: 12px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 4; }
   #failed, #lost { background: var(--paper); place-items: center; z-index: 9; }
   @media (max-height: 500px) { .sheet { place-items: center; padding: 8px; } .panel { padding: 12px 18px; } h1 { font-size: 24px; } .big { margin-top: 7px; padding: 8px; } .seg { margin-top: 7px; } .seg button { min-height: 34px; } }
@@ -98,7 +104,7 @@
 </div></div>
 <div id="paused" class="sheet" hidden><div class="panel"><h2>Paused</h2><button id="resume" class="big">Resume</button><div class="row"><button id="gear2" class="big soft" aria-label="Graphics">⚙️</button><button id="quit" class="big soft">Quit</button></div><p class="note">Quitting won't save this run.</p></div></div>
 <div id="end" class="sheet" hidden><div class="panel"><h2 id="endtitle"></h2><p id="endtext"></p><p id="endstats"></p><p id="endsave"></p><button id="again" class="big">Play again</button><button id="home" class="big soft">Home</button></div></div>
-<div id="settings" hidden><div class="panel"><h2>Graphics</h2><div class="seg" role="group" aria-label="Art style"></div><div id="effects"></div><button id="allfx" class="big soft">All on / off</button><button id="closeset" class="big">Done</button></div></div>
+<div id="settings" role="group" aria-label="Graphics" hidden><div class="shead"><div class="seg" role="group" aria-label="Art style"></div><button id="closeset" aria-label="Done">✓</button></div><div id="effects"></div></div>
 <div id="lost" class="sheet" hidden><div class="panel"><h2>Restoring 3D…</h2><p>Still stuck? Reload the page.</p></div></div>
 <div id="failed" class="sheet" hidden><div class="panel"><h2>3D isn't available</h2><p>Try the latest Chrome or Safari.</p></div></div>
 <div id="fps" aria-hidden="true"></div>

@@ -34,3 +34,9 @@ export function fitCamera(camera, aspect, topFrac = 0, bottomFrac = 0) {
   centre(far);
   return far;
 }
+
+/** 바닥의 세로 자리 y에서 곧장 위로 올라갈 때 화면 위쪽 끝을 벗어나는 높이 (게임 좌표 단위) */
+export function skyline(camera) {
+  const c = camera.position.clone(), slope = Math.tan(TILT - camera.fov * Math.PI / 360);
+  return (y) => (c.y - (c.z - toWorld(0, y).z) * slope) / S;
+}

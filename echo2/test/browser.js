@@ -64,6 +64,14 @@ async function flow() {
     await p.click('#settings [data-skin="real"]'); await p.waitForFunction(() => __echo2.gfx.skin === 'real'); assert.equal(await heavy(), real);
     await p.click('#closeset'); await p.click('#resume');
   });
+  await step('멈춘 채로 효과를 꺼도 그 자리에서 바로 바뀐다', async () => {
+    const line = () => p.evaluate(() => __echo2.view.person.kid.lines.some((l) => l.visible)), tick = await p.evaluate(() => __echo2.sim.tick + (__echo2.pause(), 0));
+    await p.click('#gear2'); assert.equal(await line(), true);
+    await p.click('[data-fx="line"]'); await p.waitForFunction(() => !__echo2.view.person.kid.lines.some((l) => l.visible));
+    assert.equal(await p.getAttribute('[data-fx="line"]', 'aria-pressed'), 'false'); assert.equal(await p.getAttribute('#allfx', 'aria-pressed'), 'false');
+    await p.click('#allfx'); await p.waitForFunction(() => __echo2.view.person.kid.lines.every((l) => l.visible)); assert.equal(await p.evaluate(() => __echo2.sim.tick), tick);
+    await p.keyboard.press('Escape'); assert.equal(await state(p), 'paused'); assert.ok(await p.isVisible('#resume')); await p.click('#resume');
+  });
   await step('다친 친구가 나오면 안내판과 말풍선이 보인다', async () => {
     await p.evaluate(() => { const s = __echo2.sim; while (!(s.deeds.escort && s.deeds.escort.state === 'walk')) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); } __echo2.events(); });
     await p.waitForSelector('#mission:not([hidden])'); assert.match(await p.textContent('#mission'), /🎁×2/);
@@ -136,6 +144,23 @@ async function flow() {
   await p.context().close();
 }
 
+async function optionSizes() {
+  for (const [w, h] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) await step(`화면 ${w}×${h}에서 그래픽 옵션을 열어도 교실이 다 보인다`, async () => {
+    const p = await open({ width: w, height: h }, () => localStorage.setItem('echo2-look', '{"skin":"toy","flags":{"bloom":false,"shadow":false}}')), before = () => p.evaluate(() => JSON.stringify(__echo2.at(0, 640, 0))), home = await before();
+    const check = async () => {
+      assert.ok(!(await p.isVisible('#menu .panel')) && !(await p.isVisible('#paused .panel')), '다른 창이 남아 있음');
+      const r = await p.evaluate(() => { const g = __echo2, b = document.querySelector('#settings').getBoundingClientRect(); return { box: [b.left, b.top, b.right, b.bottom], field: [[0, 0], [360, 0], [360, 640], [0, 640], [180, 640]].map(([x, y]) => g.at(x, y, 0)), chips: [...document.querySelectorAll('.chip')].map((c) => [c.offsetWidth, c.offsetHeight, c.querySelector('small').scrollWidth]) }; }), [l, t, rr, bt] = r.box;
+      assert.ok(l >= 0 && t >= 0 && rr <= w && bt <= h && (rr - l) * (bt - t) < w * h * 0.28, JSON.stringify(r.box));
+      for (const q of r.field) assert.ok(!(q.x > l + 8 && q.x < rr - 8 && q.y > t + 2 && q.y < bt), `옵션이 경기장을 가림 ${JSON.stringify(r)}`);
+      assert.equal(r.chips.length, 10); assert.ok(await p.isDisabled('[data-fx="fur"]'), '장난감 그림에는 털이 없다'); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
+    };
+    await p.click('#gear'); await p.waitForFunction(() => Object.values(__echo2.view.enemy).filter((e) => e.mesh.count).length >= 4);   // 시작 화면에서도 적이 함께 보인다
+    await check(); await p.click('#closeset'); assert.ok(await p.isVisible('#play')); assert.equal(await before(), home); await p.waitForFunction(() => Object.values(__echo2.view.enemy).every((e) => !e.mesh.count));
+    await p.click('#play'); await p.waitForFunction(() => __echo2.sim.tick > 3); await p.evaluate(() => __echo2.pause()); await p.click('#gear2'); await check();
+    await p.click('#closeset'); await p.click('#resume'); assert.equal(await state(p), 'play'); assert.ok(await p.isVisible('#hud')); await p.context().close();
+  });
+}
+
 async function others() {
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) {
     await step(`화면 ${w}×${h}에서 시작되고, 카드가 경기장을 가리지 않는다`, async () => {
@@ -169,7 +194,10 @@ async function others() {
   });
 }
 
-try { await Promise.all([flow(), others()]); } finally { await browser.close(); }
+// 나눠 돌릴 때: node test/browser.js flow | sizes | options (여러 창에서 동시에)
+const parts = { flow, sizes: others, options: optionSizes }, pick = process.argv[2];
+assert.ok(!pick || parts[pick], `없는 묶음: ${pick}`);
+try { await Promise.all((pick ? [parts[pick]] : Object.values(parts)).map((f) => f())); } finally { await browser.close(); }
 // 3D를 일부러 막거나 끊었을 때 three.js가 남기는 안내는 오류로 세지 않는다
 const real = errors.filter((e) => !/Error creating WebGL context|WebGL context could not be created|Context Lost|CONTEXT_LOST/i.test(e));
 assert.deepEqual(real, []);

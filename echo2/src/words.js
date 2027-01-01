@@ -10,13 +10,13 @@ export const ITEMS = {
 export const SYNERGY = { focus: 'Power +30%', shotgun: 'Pierce +1', exam: 'Critical +10%', bellring: 'Shockwave +30%' };
 export const PICK = { levelup: 'LEVEL UP', helper: 'GIFT', deed: 'THANK YOU' };
 export const BOSS = { name: 'TEST ANXIETY', warn: '⚠ BOSS' };
-export const EFFECTS = { line: 'Outlines', shadow: 'Shadows', sunlight: 'Sunlight', ao: 'Corner shade', material: 'Materials', fur: 'Fur', fog: 'Fog', bloom: 'Glow', tone: 'Tone' };
+export const EFFECTS = { line: ['✏️', 'Outlines'], shadow: ['🌑', 'Shadows'], sunlight: ['☀️', 'Sunlight'], ao: ['📐', 'Corners'], material: ['🧱', 'Materials'], fur: ['🧸', 'Fur'], fog: ['🌫️', 'Fog'], bloom: ['✨', 'Glow'], tone: ['🎨', 'Tone'] };
 export const SKINS = { toy: 'Toy', real: 'Realistic' };
 /** 말풍선 */
 export const SAY = {
-  help: 'Help!', teacher: 'Come here! 💛', hurt: 'To the nurse! 🩹', wait: 'Wait for me!', near: 'Almost there!', ouch: 'Ouch!', rest: 'I need a rest…', healed: 'Thank you! 💛', thanks: 'Thanks! 💛', visit: 'For you! 🎁',
+  help: 'Help!', teacher: 'Study zone! Step in 📖', shield: 'Study time = safe! 🛡️', gift: 'Learning... 📖', safe: 'Safe while learning 📖', hurt: 'To the nurse! 🩹', wait: 'Wait for me!', near: 'Almost there!', ouch: 'Ouch!', rest: 'I need a rest…', healed: 'Thank you! 💛', thanks: 'Thanks! 💛', visit: 'For you! 🎁',
 };
 export const UI = {
-  play: 'PLAY', loading: 'Loading', first: 'Every run becomes an ally.', overtime: 'OVERTIME', stay: 'Stay close!',
+  play: 'PLAY', loading: 'Loading', first: 'Every run becomes an ally.', overtime: 'OVERTIME', stay: 'Stay close!', all: 'All',
   clear: 'You did it!', survive: 'You made it!', dead: 'Nice try!', noSave: "Can't save on this device", soundOn: 'Sound on', soundOff: 'Sound off',
 };
