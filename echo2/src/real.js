@@ -37,8 +37,8 @@ const packRig = () => [RIG.none, 1, 1];
 const headRig = () => [RIG.head, 1, 0, [0, NECK, 0]];
 const headBounce = (x, y) => [RIG.head, 1, smooth(2.5, 2.1, y), [0, NECK, 0]];
 
-/** 2등신에 가까운 비율 */
-const BODY = { k: 1.66, wide: 0.98, tall: 0.69, drop: 0.13 };
+/** 2등신: 머리가 키의 절반 */
+const BODY = { k: 1.86, wide: 1.06, tall: 0.57, drop: 0.13 };
 /** 다리 길이 ÷ 키 (걸음 폭을 맞추는 데 쓴다) */
 export const LEG_LENGTH = HIP * BODY.tall;
 /** o: {skin, hair, hairDark, top, topSurf, trim, bottom, bottomSurf, shoe, sole, skirt, fringe, shortSleeve, lash, iris, extra()} */
@@ -55,9 +55,9 @@ function person(o, lod = 1.1) {
   out.push(both((k) => {
     const rig = () => [k > 0 ? RIG.legL : RIG.legR, 1, 1, [k * HX, HIP, 0], [k * HX, KNEE, 0.01]];
     return [
-      sculpt(floorAt(join(0.05, ell([k * HX, 0.15, 0.13], [0.125, 0.12, 0.17]), ell([k * HX, 0.18, -0.03], [0.112, 0.14, 0.125])), 0.05), 0.034, (x, y, z) => (z > 0.2 && y < 0.15 ? o.toe || mixHex(o.shoe, '#ffffff', 0.5) : o.shoe), 'leather', rig),
-      hard(box(0.215, 0.075, 0.36, 0.037), o.sole || '#f5f1e8', [k * HX, 0.035, 0.07], 'rubber', { rig }),
-      [0.15, 0.2].map((z) => hard(box(0.1, 0.016, 0.022, 0.006), '#ffffff', [k * HX, 0.285 - (z - 0.11) * 0.5, z], 'cotton', { r: [0.5, 0, 0], rig })),
+      sculpt(floorAt(join(0.05, ell([k * HX, 0.18, 0.13], [0.128, 0.16, 0.17]), ell([k * HX, 0.21, -0.03], [0.114, 0.18, 0.125])), 0.05), 0.034, (x, y, z) => (z > 0.2 && y < 0.15 ? o.toe || mixHex(o.shoe, '#ffffff', 0.5) : o.shoe), 'leather', rig),
+      hard(box(0.215, 0.085, 0.36, 0.042), o.sole || '#f5f1e8', [k * HX, 0.042, 0.07], 'rubber', { rig }),
+      [0.15, 0.2].map((z) => hard(box(0.1, 0.016, 0.022, 0.006), '#ffffff', [k * HX, 0.352 - (z - 0.11) * 0.6, z], 'cotton', { r: [0.5, 0, 0], rig })),
     ];
   }));
   // 윗옷: 몸통, 소매, 깃
@@ -67,7 +67,7 @@ function person(o, lod = 1.1) {
   out.push(sculpt(ripple(join(0.06, both((k) => (o.shortSleeve ? [limb([k * (SHX - 0.04), SHY, 0], [k * (ELX - 0.01), ELY + 0.05, 0], 0.115, 0.108)] : [limb([k * (SHX - 0.04), SHY, 0], [k * ELX, ELY, 0], 0.112, 0.092), limb([k * ELX, ELY, 0], [k * WRX, WRY + 0.04, 0.015], 0.092, 0.084)]))), 0.011, fold), 0.038, (x, y) => (y < cuffY ? o.trim || o.top : o.top), o.topSurf || 'knit', armRig));
   out.push(sculpt(hoop([0, 1.845, 0.005], 0.118, 0.036, [0.12, 0, 0]), 0.026, o.trim || o.top, o.topSurf || 'knit', bodyRig));
   // 손, 목, 머리
-  out.push(sculpt(join(0.035, both((k) => [o.shortSleeve ? limb([k * ELX, ELY + 0.04, 0], [k * WRX, WRY, 0.015], 0.068, 0.052) : [], limb([k * WRX, WRY + 0.02, 0.015], [k * (WRX + 0.005), WRY - 0.12, 0.03], 0.062, 0.078), limb([k * (WRX - 0.03), WRY - 0.05, 0.06], [k * (WRX - 0.05), WRY - 0.13, 0.105], 0.032, 0.03)])), 0.028, skin, 'skin', armRig));
+  out.push(sculpt(join(0.035, both((k) => [o.shortSleeve ? limb([k * ELX, ELY + 0.04, 0], [k * WRX, WRY, 0.015], 0.068, 0.052) : [], limb([k * WRX, WRY + 0.02, 0.015], [k * (WRX + 0.005), WRY - 0.16, 0.03], 0.064, 0.082), limb([k * (WRX - 0.03), WRY - 0.05, 0.06], [k * (WRX - 0.05), WRY - 0.13, 0.105], 0.032, 0.03)])), 0.028, skin, 'skin', armRig));
   out.push(sculpt(limb([0, 1.78, -0.01], [0, 2.02, 0], 0.088), 0.035, mixHex(skin, '#c98662', 0.25), 'skin', headRig));
   // 둥근 머리, 통통한 볼, 콩알 코
   const skull = join(0.07, ell([0, 2.27, -0.015], [0.305, 0.275, 0.285]), ell([0, 2.13, 0.05], [0.235, 0.165, 0.215]), both((k) => ell([k * 0.155, 2.115, 0.1], [0.125, 0.105, 0.135])), both((k) => ell([k * 0.31, 2.17, -0.02], [0.04, 0.066, 0.05], [0, 0, k * 0.15]))), headShape = join(0.018, skull, ell([0, 2.118, 0.285], [0.02, 0.016, 0.019]));

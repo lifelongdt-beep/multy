@@ -11,15 +11,17 @@ import { POSE, shared, surfaceMaterial } from './surface.js';
 import { SAY } from './words.js';
 import { poseCode } from './faces.js';
 import { echoFace, heroFace, hurtFace, idle, Mood, rescueFace, show } from './mood.js';
+import { FLOATS, FORM, FORM_IDS } from './forms.js';
 import { LEG_LENGTH, REAL_ENEMY, REAL_PERSON } from './real.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
 const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.7, 0.85, 0.85), tint = new Color();
 const BULLET = ['#ffd84d', '#ff9f43', '#ff6f91', '#c77dff', '#5ec8ff', '#3ddc97'].map((c) => new Color(c)), CRIT = new Color('#fff3a0'), ECHO = new Color('#8fe3ff');
-const PERSON_S = { toy: 66 / 2.84 * S, real: 74 / 2.57 * S };   // 사람 키를 게임 좌표로 (표정이 보이게 조금 크게)
-const LEG = { toy: 16, real: LEG_LENGTH * 74 / 2.57 };          // 다리 길이 (게임 좌표)
+const PERSON_S = { toy: 66 / 2.84 * S, real: 76 / 2.53 * S };   // 사람 키를 게임 좌표로 (표정이 보이게 조금 크게)
+const LEG = { toy: 16, real: LEG_LENGTH * 76 / 2.53 };          // 다리 길이 (게임 좌표)
+const ALLY_S = 18 * S, ALLY_LEG = 9;      // 에코 상징물의 크기와 다리 길이
 const LEAN = { toy: -0.46, real: -0.5 };   // 위에서 내려다봐도 얼굴이 보이게 뒤로 살짝 젖힘
-const LINE = { hero: [['#ffffff', 1.4], ['#14265e', 2.3]], foe: [['#3a0718', 1.5]], friend: [['#123a5c', 1.2]] };   // 윤곽선: 나는 흰색(바깥은 남색), 적은 검붉은색, 도울 사람은 남색
+const LINE = { hero: [['#14265e', 1.7]], foe: [['#3a0718', 1.5]], friend: [['#123a5c', 1.2]] };   // 윤곽선: 사람은 남색(나는 조금 더 굵게), 적은 검붉은색
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const FX = {
@@ -37,21 +39,22 @@ const REST = { phase: 0, amp: 0, yaw: 0, h: 0, tilt: 0 };
 
 export class View {
   constructor(scene) {
+    const faint = { rim: 0.9, rimColor: '#bfeaff', color: '#dcebff', emissive: '#2f7fd6', emissiveIntensity: 0.16, transparent: true, opacity: 0.78 };
     this.materials = {
-      room: surfaceMaterial({ rim: 0, rig: false, roughness: 0.8 }), toy: surfaceMaterial({ rim: 0.5 }), hero: surfaceMaterial({ rim: 0.4, fill: 0.38 }), person: surfaceMaterial({ rim: 0.4, fill: 0.38 }),
-      echo: surfaceMaterial({ rim: 1.3, rimColor: '#bdf0ff', color: '#8fd8ff', emissive: '#1d7fe0', emissiveIntensity: 0.4, transparent: true, opacity: 0.5 }),
+      room: surfaceMaterial({ rim: 0, rig: false, roughness: 0.8 }), toy: surfaceMaterial({ rim: 0.5 }), person: surfaceMaterial({ rim: 0.15 }),
+      echo: surfaceMaterial(faint), echoMask: surfaceMaterial({ ...faint, colorWrite: false }),
       shiny: surfaceMaterial({ rim: 0.5, roughness: 0.25, emissive: '#1fd68c', emissiveIntensity: 0.16 }),
     };
     const m = this.materials, glow = (order) => new MeshBasicMaterial({ vertexColors: false, toneMapped: false, fog: false, depthTest: order < 9 }), lit = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
     this.room = createClassroom(m.room); scene.add(this.room.group);
     this.pools = [];
-    const pool = (geo, mat, cap, o) => { const p = new Pool(scene, geo, mat, cap, o); this.pools.push(p); return p; };
+    const pool = this._pool = (geo, mat, cap, o) => { const p = new Pool(scene, geo, mat, cap, o); this.pools.push(p); return p; };
     this.contact = new Decals(scene, 400, { height: 0.5, order: 1 });       // 발밑 어둠 (구석 음영 스위치)
     this.floor = new Decals(scene, 260, { height: 0.8, order: 2 });
     this.danger = new Decals(scene, 40, { height: 1, order: 8, onTop: true });
     this.enemy = {}; for (const t in ENEMY) this.enemy[t] = pool(ENEMY[t](), m.toy, t === 'boss' ? 2 : 260, { shadow: true, line: LINE.foe });
-    this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), k === 'kid' ? m.hero : m.person, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
-    this.echo = pool(PERSON.kid(), m.echo, 10, { order: 3 });
+    this.person = {}; for (const k in PERSON) this.person[k] = pool(PERSON[k](), m.person, 8, { shadow: true, line: k === 'kid' ? LINE.hero : LINE.friend });
+    this.ally = {}; this.forms = [];   // 에코의 상징물: 처음 쓸 때 만든다. forms[i] = i번째 에코의 모습
     this.item = {};
     for (const k of ['milk', 'litter', 'pot', 'toy', 'gift']) this.item[k] = pool(ITEM[k](), m.toy, 12, { shadow: true });
     this.item.gem = pool(ITEM.gem(), m.shiny, 400);
@@ -66,13 +69,13 @@ export class View {
   /** 사실적 스킨 모양을 하나씩 빚는다 (한 번만). 화면이 멈추지 않도록 사이사이 쉰다 */
   sculptReal(progress = () => {}) {
     return this.sculpting ||= (async () => {
-      const jobs = [...Object.keys(REAL_PERSON).map((k) => [this.person[k], REAL_PERSON[k]]), ...Object.keys(REAL_ENEMY).map((k) => [this.enemy[k], REAL_ENEMY[k]]), [this.echo, () => REAL_PERSON.kid(1.7)]];
+      const jobs = [...Object.keys(REAL_PERSON).map((k) => [this.person[k], REAL_PERSON[k]]), ...Object.keys(REAL_ENEMY).map((k) => [this.enemy[k], REAL_ENEMY[k]])];
       for (let i = 0; i < jobs.length; i++) { jobs[i][0].geos.real = jobs[i][1](); progress((i + 1) / jobs.length); await new Promise((r) => setTimeout(r)); }
     })();
   }
   setSkin(name) {
     this.skin = name; for (const p of this.pools) p.skin(name);
-    for (const w of [this.hero, ...this.echoPose, ...Object.values(this.walkers)]) if (w) w.leg = LEG[name];
+    for (const w of [this.hero, ...Object.values(this.walkers)]) if (w) w.leg = LEG[name];
   }
 
   reset() {
@@ -115,6 +118,11 @@ export class View {
   _person(pool, x, y, g, { yaw = g.yaw, pose = POSE.none, force = 1, h = 0, size = 1, color = WHITE, face = [0, 0] } = {}) {
     pool.add(toWorld(x, y, g.h * size + h), PERSON_S[this.skin] * size, yaw, LEAN[this.skin], 0, color, [g.phase, g.amp, poseCode(pose, ...face), force], g.tilt);
     this.contact.blob(x, y, 15 * size, '#14100f', 0.6 * size);
+  }
+  /** i번째 에코가 쓰는 상징물 묶음 */
+  _ally(i) {
+    const id = FORM[this.forms[i]] ? this.forms[i] : FORM_IDS[i % FORM_IDS.length];
+    return [this.ally[id] ||= this._pool(FORM[id](), this.materials.echo, 10, { order: 3, mask: this.materials.echoMask }), FLOATS.has(id)];
   }
   /** 이름표마다 표정을 기억한다 */
   _face(id, want) { const m = this.moods[id] ||= new Mood(Object.keys(this.moods).length); return m.feel(want, this.now, this.dt); }
@@ -173,12 +181,12 @@ export class View {
     fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
-    // 에코
+    // 에코: 사람이 아니라 저마다 다른 상징물. 얼굴이 늘 보이도록 가는 쪽으로 반쯤만 몸을 튼다
     sim.echoes.forEach((ec, i) => {
       if (!ec.alive || ec.down > 0) { if (this.echoPose[i]) this.echoPose[i].reset(); return; }
-      const g = (this.echoPose[i] ||= new Walker(LEG[this.skin], i)).step(ec.x, ec.y, dt);
-      this.echo.add(toWorld(ec.x, ec.y, g.h), PERSON_S[this.skin] * 0.92 * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), g.yaw, LEAN[this.skin], 0, WHITE, [g.phase, g.amp, poseCode(0, ...this._face(`echo${i}`, echoFace(ec, i, this.cheer, now))), 0], g.tilt);
-      fl.ring(ec.x, ec.y, 14, 2, '#6fd6ff', 0.45);
+      const g = (this.echoPose[i] ||= new Walker(ALLY_LEG, i)).step(ec.x, ec.y, dt), [pool, floats] = this._ally(i), bob = floats ? 7 + Math.sin(now / 400 + i * 1.7) * 2.5 : Math.abs(Math.sin(g.phase)) * 9 * g.amp;
+      pool.add(toWorld(ec.x, ec.y, bob), ALLY_S * (ec.inv > 0 && Math.floor(ec.inv / 4) % 2 ? 0.85 : 1), Math.sin(g.yaw) * 0.9, -0.46, floats ? -Math.sin(g.yaw) * g.amp * 0.3 : 0, WHITE, [g.phase, floats ? 0 : g.amp, poseCode(0, ...this._face(`echo${i}`, echoFace(ec, i, this.cheer, now))), 0], 0);
+      this.contact.blob(ec.x, ec.y, 13, '#14100f', 0.3); fl.ring(ec.x, ec.y, 15, 2, '#6fd6ff', 0.55);
     });
 
     // 방해 요소

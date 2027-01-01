@@ -73,7 +73,7 @@ export const SURF = {
   paper: S(0.9, 0, 0.1, 0.35, 'paper', 0.8, 0.3, 0.16), card: S(0.6, 0, 0, 0.1, 'paper', 0.6, 0.15, 0.14), glass: S(0.05, 0, 0, 0.2), gem: S(0.1, 0, 0, 0.9),
   wall: S(0.95, 0, 0, 0, 'plaster', 0.14, 0.35, 0.1), board: S(0.8, 0, 0, 0, 'cotton', 0.1, 0.15, 0.55), leaf: S(0.5, 0, 0.1, 0.6, 'wrinkle', 0.9, 0.9, 0.45), terracotta: S(0.85, 0, 0, 0, 'plaster', 0.5, 0.5, 0.35),
 };
-export const RIG = { none: 0, legL: 1, legR: 2, armL: 3, armR: 4, head: 5, sway: 6 };
+export const RIG = { none: 0, legL: 1, legR: 2, armL: 3, armR: 4, head: 5, sway: 6, flap: 7 };
 export const POSE = { none: 0, cheer: 1, limp: 2, cower: 3, hold: 4, carry: 5 };
 
 /** 햇살 방향 (해 쪽을 가리킴). 그림자와 창문 빛이 같은 방향을 쓴다 */
@@ -112,7 +112,7 @@ const RIG_GLSL = `
     } else if (id > 2.5 && id < 4.5) {
       bool right = id > 3.5; float side = right ? -1.0 : 1.0;
       float f = ph + (right ? 0.0 : 3.14159265), th = A * 0.8 * sin(f), el = 0.18 + A * (0.75 + 0.3 * sin(f)), out_ = 0.03 * sin(uTime * 1.7);
-      if (kind > 0.5 && kind < 1.5) { th = mix(th, 2.75, k); el = mix(el, 0.35 + 0.25 * sin(uTime * 11.0 + side), k); out_ += 0.35 * k * sin(uTime * 11.0); }
+      if (kind > 0.5 && kind < 1.5) { th = mix(th, 0.3, k); el = mix(el, 0.1, k); out_ = mix(out_, 2.05 + 0.28 * sin(uTime * 11.0), k); }
       else if (kind > 2.5 && kind < 3.5) { th = mix(th, 1.15, k); el = mix(el, 1.95, k); out_ -= 0.25 * k; }
       else if (kind > 3.5 && kind < 4.5) { th = mix(th, 0.45, k); el = mix(el, 1.25, k); }
       else if (kind > 4.5) { th = mix(th, 0.95, k); el = mix(el, 0.75, k); }
@@ -130,6 +130,9 @@ const RIG_GLSL = `
       if (kind > 2.5 && kind < 3.5) nod += 0.45 * k;
       p = aPivA + ry(rx(p - aPivA, nod * aRig.y), turn * aRig.y); n = ry(rx(n, nod * aRig.y), turn * aRig.y);
       p.y += aRig.z * 0.05 * A * sin(2.0 * ph - 0.9);
+    } else if (id > 6.5) {   // 날개: 몸통 쪽을 축으로 퍼덕인다
+      float a = sign(aPivA.x) * (0.1 + 0.42 * sin(uTime * 13.0 + ph)) * aRig.y;
+      p = aPivA + rz(p - aPivA, a); n = rz(n, a);
     } else if (id > 5.5) {
       float a = 0.16 * sin(uTime * 2.1 + ph + aPivA.x * 5.0);
       p = aPivA + rz(rx(p - aPivA, a * 0.7 * aRig.y), a * aRig.y); n = rz(rx(n, a * 0.7 * aRig.y), a * aRig.y);
@@ -153,10 +156,10 @@ const SUN_GLSL = `
 const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
 if (!BEGIN_LIGHT.includes('sunAmount')) throw new Error('three.js 조명 코드가 바뀌어 햇살을 넣지 못했어요');
 
-/** 조각·교실 공용 재질. rig: 관절 사용, shell: 털 겹(0~1), fill: 보는 쪽에서 얼굴을 밝혀 주는 빛 */
-export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, fill = 0, ...opts } = {}) {
+/** 조각·교실 공용 재질. rig: 관절 사용, shell: 털 겹(0~1) */
+export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, ...opts } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, ...opts });
-  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 }, uFill: { value: fill } };
+  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 } };
   m.userData.own = own;
   if (shell !== null) m.alphaToCoverage = true;
   m.onBeforeCompile = (sh) => {
@@ -176,7 +179,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
         #endif
         vWorld = (modelMatrix * wp).xyz;`);
     sh.fragmentShader = `precision highp sampler2DArray;
-      uniform float uRim; uniform float uFill; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
+      uniform float uRim; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
       varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;
       ${SUN_GLSL}
       /* 세 방향에서 결을 입힌다. slope에는 표면의 기울기를 담는다 */
@@ -218,7 +221,6 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
             reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.25) * vSurf.z * pow(1.0 - ndv, 2.5) * (0.35 + 0.4 * saturate(ndl + 0.3)) * occ;
           }
         #endif
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * uFill * mix(0.12, 1.0, uReal) * ndv * (0.5 + 0.5 * occ);
         reflectedLight.indirectDiffuse += uRimColor * uRim * uRimOn * pow(1.0 - ndv, 3.0) * (0.45 + 0.55 * saturate(normal.y + 0.4));`);
   };
   m.customProgramCacheKey = () => `surface-${rig}-${shell !== null}`;

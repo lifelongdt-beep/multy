@@ -110,7 +110,7 @@ async function flow() {
   await step('다음 판에 에코가 나오고, 새로고침해도 남는다', async () => {
     await p.click('#again');
     assert.equal(await p.evaluate(() => __echo2.sim.echoes.length), 1);
-    await p.waitForFunction(() => __echo2.view.echo.mesh.count === 1);
+    await p.waitForFunction(() => __echo2.view.ally.star?.mesh.count === 1 && __echo2.view.person.kid.mesh.count === 1);
     await p.reload(); await p.waitForFunction(() => window.__echo2); await p.waitForSelector('#play:not([disabled])', { timeout: 60000 });
     assert.equal(await p.evaluate(() => __echo2.echoes.length), 1);
     assert.deepEqual(await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('echo2-'))), []);

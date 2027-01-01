@@ -148,7 +148,7 @@ const bangs = (c) => [-0.3, 0, 0.3].map((x) => part(ball(8, 6), c, [x, 2.36, 0.4
 const friendLook = { hair: '#26304f', iris: '#3f63a8', top: '#ffb52e', bottom: '#3c7d6b' };
 const cross = (x, y, z, l, c) => [part(box(l, l * 0.32, 0.05, 0.02), c, [x, y, z]), part(box(l * 0.32, l, 0.05, 0.02), c, [x, y, z + 0.005])];
 export const PERSON = {
-  /** 나(그리고 에코): 책가방 멘 학생 */
+  /** 나: 책가방 멘 학생 (에코는 forms.js의 상징물) */
   kid: () => person({ hair: '#5a3a28', iris: '#8a5226', top: '#3f7bff', bottom: '#2c3566', shoe: '#ffffff',
     head: [bangs('#5a3a28'), part(ball(16, 8), '#ffd34d', [0, 2.52, -0.16], { s: [0.62, 0.3, 0.56] }), part(box(0.66, 0.07, 0.3, 0.03), '#ffb52e', [0, 2.54, 0.42], { r: [-0.25, 0, 0] })],
     extra: [withRig(pack, [part(box(0.72, 0.82, 0.4, 0.14), '#ff8a3c', [0, 1.14, -0.5]), part(box(0.5, 0.3, 0.14, 0.06), '#ffc15e', [0, 0.96, -0.72])]),

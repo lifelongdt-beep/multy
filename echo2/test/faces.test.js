@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import EchoSim from '../../src/sim.js';
 import { blinkOf, FACE, poseCode } from '../src/faces.js';
 import { echoFace, heroFace, HOLD, hurtFace, idle, Mood, rescueFace, show } from '../src/mood.js';
@@ -69,3 +70,11 @@ test('한 판 동안 내 얼굴에 여러 표정이 나온다', () => {
   }
   assert.ok(Object.keys(used).length >= 5, JSON.stringify(used)); assert.ok(flips / (sim.tick / 60) < 1.5, `1초에 ${flips / (sim.tick / 60)}번`);
 });
+test('사람은 2등신: 머리가 키의 절반쯤이다', () => {
+  for (const [skin, set] of Object.entries({ 장난감: PERSON, 사실적: REAL_PERSON })) for (const who of ['kid', 'friend']) {
+    const g = set[who](), p = g.getAttribute('position'), r = g.getAttribute('aRig'); let top = 0, chin = 9;
+    for (let i = 0; i < p.count; i++) { top = Math.max(top, p.getY(i)); if (r.getX(i) === RIG.head && Math.abs(p.getX(i)) > 0.2) chin = Math.min(chin, p.getY(i)); }
+    const heads = top / (top - chin); assert.ok(heads > 1.7 && heads < 2.15, `${skin} ${who}: ${heads.toFixed(2)}등신`);
+  }
+});
+test('나를 밝게 번지게 하는 흰 윤곽선을 쓰지 않는다', () => { assert.ok(!/LINE = \{ hero: \[\['#f/i.test(fs.readFileSync(new URL('../src/view.js', import.meta.url), 'utf8'))); });
