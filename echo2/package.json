@@ -1,0 +1,18 @@
+{
+  "name": "echo-rush-2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "에코러시 2 — 3D 학교 시험판 (규칙은 1편 src/sim.js를 읽어서 사용)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.js",
+    "test:browser": "node build.js && node test/browser.js"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
