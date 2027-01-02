@@ -25,7 +25,7 @@ test('길 조각은 빈틈없이 이어져 늘 화면을 덮는다', () => {
     assert.ok(s[0][1] <= -HH - 10 && s.at(-1)[1] + L >= HH + 10, `${dist}: ${s[0][1]} ~ ${s.at(-1)[1] + L}`);
   }
 });
-test('구간은 정해진 자리에서 바뀌고, 운동장부터는 햇빛이 가득하다', () => {
+test('구간은 정해진 자리에서 바뀌고, 들판부터는 햇빛이 가득하다', () => {
   const zones = [{ from: -1e9, kind: 'class' }, { from: 1920, kind: 'hall' }, { from: 5760, kind: 'yard' }];
   track.sync({ dist: 1700, zones }); const s = shown(track), z = -HH + (1920 - 1700) * S;
   for (const [k, at] of s) assert.equal(k, at >= z - 1e-6 ? 'hall' : 'class'); assert.ok(track.doors[0].visible && Math.abs(track.doors[0].position.z - z) < 1e-6);

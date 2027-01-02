@@ -4,7 +4,7 @@ import EchoSim from '../../src/sim.js';
 import { S } from './coords.js';
 import { NO_MIRROR } from './mirror.js';
 
-const HW = EchoSim.W * S / 2, HH = EchoSim.H * S / 2, LAYERS = 7, DEEP = 34, WIDE = 40, AHEAD = 3;
+const HW = EchoSim.W * S / 2, HH = EchoSim.H * S / 2, LAYERS = 7, DEEP = 34, WIDE = 76, AHEAD = 3;
 const NOISE = `
   float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
   float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }

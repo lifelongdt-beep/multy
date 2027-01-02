@@ -3,7 +3,7 @@
  *  aRig  = 관절 번호, 윗관절 비율, 아랫관절 비율, 구석 음영   aPivA/aPivB = 윗관절/아랫관절 자리
  *          (머리 관절은 aPivB = 보이는 표정들, 눈높이, 깜빡임 여부: faces.js)
  *  aWalk(개체마다) = 걸음 위상, 걸음 크기, 몸짓+표정+눈 감은 정도(faces.js의 poseCode), 몸짓 세기 */
-import { BackSide, Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3 } from 'three';
+import { BackSide, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3 } from 'three';
 
 import { FLY, RUN, STEADY } from './motion.js';
 
@@ -11,15 +11,15 @@ import { FLY, RUN, STEADY } from './motion.js';
 const N = 256;
 const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** 가로 px칸, 세로 py칸으로 반복되는 부드러운 잡음 */
-function noise(u, v, px, py, s) {
+export function noise(u, v, px, py, s) {
   const x = u * px, y = v * py, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), w = (a, b) => hash(((a % px) + px) % px, ((b % py) + py) % py, s);
   const a = w(xi, yi), b = w(xi + 1, yi), c = w(xi, yi + 1), d = w(xi + 1, yi + 1);
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
-const fbm = (u, v, px, py, s, o = 4) => { let t = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { t += a * noise(u, v, px << i, py << i, s + i); n += a; a /= 2; } return t / n; };
+export const fbm = (u, v, px, py, s, o = 4) => { let t = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { t += a * noise(u, v, px << i, py << i, s + i); n += a; a /= 2; } return t / n; };
 /** 가장 가까운 점까지의 거리 (세포 무늬) */
-function cell(u, v, p, s) {
+export function cell(u, v, p, s) {
   const x = u * p, y = v * p, xi = Math.floor(x), yi = Math.floor(y); let best = 9, id = 0;
   for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
     const cx = ((xi + i) % p + p) % p, cy = ((yi + j) % p + p) % p, dx = xi + i + hash(cx, cy, s) - x, dy = yi + j + hash(cx, cy, s + 1) - y, d = dx * dx + dy * dy;
@@ -71,6 +71,7 @@ export const SURF = {
   storm: S(0.6, 0, 0.45, 0.6, 'cotton', 0.5, 0.9, 0.45), bark: S(0.92, 0, 0, 0, 'wood', 0.55, 1.6, 0.8), wood: S(0.55, 0, 0, 0, 'wood', 0.3, 0.45, 0.5), floor: S(0.62, 0, 0, 0, 'wood', 0.13, 0.08, 0.1),
   enamel: S(0.2, 0.05, 0, 0, 'metal', 0.4, 0.04, 0.12), brass: S(0.24, 1, 0, 0, 'metal', 0.6, 0.12, 0.4), steel: S(0.34, 0.9, 0, 0, 'metal', 0.6, 0.15, 0.4), painted: S(0.45, 0.15, 0, 0, 'metal', 0.25, 0.08, 0.3),
   paper: S(0.9, 0, 0.1, 0.35, 'paper', 0.8, 0.3, 0.16), card: S(0.6, 0, 0, 0.1, 'paper', 0.6, 0.15, 0.14), glass: S(0.05, 0, 0, 0.2), gem: S(0.1, 0, 0, 0.9),
+  field: S(0.95, 0, 0, 0, 'plaster', 5 / 24, 0.3, 0.3),
   wall: S(0.95, 0, 0, 0, 'plaster', 0.14, 0.35, 0.1), board: S(0.8, 0, 0, 0, 'cotton', 0.1, 0.15, 0.55), leaf: S(0.5, 0, 0.1, 0.6, 'wrinkle', 0.9, 0.9, 0.45), terracotta: S(0.85, 0, 0, 0, 'plaster', 0.5, 0.5, 0.35),
 };
 export const RIG = { none: 0, legL: 1, legR: 2, armL: 3, armR: 4, head: 5, sway: 6, flap: 7 };
@@ -81,8 +82,15 @@ export const SUN = new Vector3(-13, 24, -5).normalize();
 /** 창문 빛이 되풀이되는 길이(3D 칸) */
 export const PANE = 9.6;
 
-/** 모든 재질이 함께 쓰는 스위치 */
+/** 바람과 구름이 함께 쓰는 얼룩 (이어 붙여도 티가 안 난다): r = 구름, g = 바람 물결 */
+function weather(n = 128) {
+  const d = new Uint8Array(n * n * 4); for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { d[i] = 255 * fbm(x / n, y / n, 3, 3, 301, 4); d[i + 1] = 255 * fbm(x / n, y / n, 5, 4, 311, 3); d[i + 3] = 255; }
+  const t = new DataTexture(d, n, n, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+/** 모든 재질이 함께 쓰는 스위치. uDusk: 0 = 한낮, 1 = 노을 */
 export const shared = {
+  uDusk: { value: 0 }, uNoise: { value: weather() },
   uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uRoll: { value: 0 }, uYard: { value: 1e4 }, uLine: { value: 1 },
 };
 let detail = null;
@@ -149,18 +157,28 @@ const RIG_GLSL = `
     }
   }`;
 
-/* 창문으로 들어온 햇빛 모양: 창마다 유리 4칸. 길(uRoll)과 함께 흐르고, 바깥(uYard부터)은 온통 햇빛이다 */
-const SUN_GLSL = `
-  uniform float uSunlight; uniform vec3 uSunDir; uniform float uRoll; uniform float uYard;
+/* 창문으로 들어온 햇빛 모양: 창마다 유리 4칸. 길(uRoll)과 함께 흐르고, 바깥(uYard부터)은 온통 햇빛이다.
+ * 바깥에서는 구름 그림자가 길 위를 지나간다. k: 노을에 물드는 정도 (배경 1, 캐릭터는 제 색이 남도록 조금만) */
+export const SUN_GLSL = `
+  uniform float uSunlight; uniform vec3 uSunDir; uniform float uRoll; uniform float uYard; uniform float uDusk; uniform float uTime; uniform sampler2D uNoise;
   float pane(float v, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(v)); }
   float windowLight(vec3 w) {
-    vec2 q = w.xz - uSunDir.xz / uSunDir.y * w.y; float yard = smoothstep(uYard - 0.2, uYard + 0.2, w.z);
+    vec2 q = w.xz - uSunDir.xz / uSunDir.y * w.y;
     q -= vec2(-2.6, 1.5 - uRoll); q.y -= floor(q.y / ${PANE.toFixed(1)} + 0.5) * ${PANE.toFixed(1)};
     q = vec2(q.x * 0.949 - q.y * 0.315, q.x * 0.315 + q.y * 0.949);
-    return mix(pane(abs(q.x) - 2.15, 1.9, 0.16) * pane(abs(q.y) - 1.5, 1.3, 0.16), 0.46, yard);
-  }`;
+    return pane(abs(q.x) - 2.15, 1.9, 0.16) * pane(abs(q.y) - 1.5, 1.3, 0.16);
+  }
+  float outdoors(vec3 w) { return smoothstep(uYard - 0.2, uYard + 0.2, w.z); }
+  vec3 sunColor(vec3 w, float k) {
+    float dusk = uDusk * k, cloud = smoothstep(0.5, 0.64, texture2D(uNoise, vec2(w.x, w.z + uRoll) / 60.0 + vec2(0.011, 0.007) * uTime).r);
+    vec3 room = mix(vec3(0.8, 0.84, 0.93), mix(vec3(1.66, 1.42, 1.08), vec3(1.8, 1.24, 0.74), dusk), windowLight(w));
+    float beam = smoothstep(0.36, 0.62, texture2D(uNoise, vec2(w.x * 0.38 - (w.z + uRoll) * 0.925, 0.0) / 15.0 + vec2(0.0, (w.x * 0.925 + w.z * 0.38) / 70.0)).g);   // 낮은 해가 나무 사이로 비껴 들어 생긴 긴 빛줄기
+    vec3 field = mix(vec3(1.2, 1.11, 1.0), mix(vec3(0.86, 0.68, 0.64), vec3(2.25, 1.27, 0.52), beam), dusk) * mix(vec3(1.0), vec3(0.42, 0.44, 0.6), cloud * dusk);
+    return mix(room, field, outdoors(w));
+  }
+  vec3 skyColor(vec3 w, float k) { return mix(vec3(1.0), vec3(0.92, 0.9, 1.06), uDusk * k * outdoors(w)); }`;   // 노을의 그늘은 보랏빛으로 서늘하다
 
-const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
+export const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
 if (!BEGIN_LIGHT.includes('sunAmount')) throw new Error('three.js 조명 코드가 바뀌어 햇살을 넣지 못했어요');
 
 /** 조각·교실 공용 재질. rig: 관절 사용, shell: 털 겹(0~1) */
@@ -198,7 +216,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
       }\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float occ = mix(1.0, vOcc, uAo);   // 창가 햇살: 드는 곳은 따뜻하고 밝게, 그 밖은 살짝 서늘하게. 캐릭터는 제 색이 남도록 약하게
-        vec3 sunAmount = mix(vec3(1.0), mix(vec3(0.8, 0.84, 0.93), vec3(1.66, 1.42, 1.08), windowLight(vWorld)), uSunlight * ${rig ? '0.4' : '1.0'});
+        vec3 sunAmount = mix(vec3(1.0), sunColor(vWorld, ${rig ? '0.45' : '1.0'}), uSunlight * ${rig ? '0.4' : '1.0'});
         vec2 det = vec2(0.5); vec3 triW = vec3(0.0), slope = vec3(0.0), slope2;
         if (uReal > 0.5) {
           triW = pow(abs(normalize(vRestN)), vec3(4.0)); triW /= triW.x + triW.y + triW.z;
@@ -218,8 +236,9 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
           vec3 g = sign(dd) * (dH.x * r1 + dH.y * r2); normal = normalize(max(abs(dd), 1e-9) * normal - g);
         }`)
       .replace('#include <lights_fragment_begin>', BEGIN_LIGHT)
+      .replace('#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, 0.0, 5.0);   // 반짝이는 점 하나가 너무 밝으면 빛 번짐이 화면을 하얗게 덮는다\n#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ * occ; reflectedLight.directDiffuse *= mix(1.0, occ, 0.35);
+        reflectedLight.indirectDiffuse *= occ * skyColor(vWorld, ${rig ? '0.3' : '1.0'}); reflectedLight.indirectSpecular *= occ * occ; reflectedLight.directDiffuse *= mix(1.0, occ, 0.35);
         float ndv = saturate(dot(normal, normalize(vViewPosition)));
         #if NUM_DIR_LIGHTS > 0
           if (uReal > 0.5) {   // 살결·젤리: 빛이 조금 스며들어 그늘 가장자리가 붉고 따뜻하다 / 천: 가장자리 보풀

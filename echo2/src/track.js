@@ -1,10 +1,12 @@
-/* 달리는 길: 교실 → 복도 → 운동장. 구간마다 한 조각(SPAN)을 만들어 두고, 이어 붙인 조각들이 위로 흐른다.
+/* 달리는 길: 교실 → 복도 → 노을 지는 들판길(규칙 속 이름은 yard). 구간마다 한 조각(SPAN)을 만들어 두고, 이어 붙인 조각들이 위로 흐른다.
  * 옆에 놓는 것은 모두 경기장(가로 ±HW) 밖에 있어서 캐릭터가 뚫고 지나가지 않는다. */
 import { BoxGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import EchoSim from '../../src/sim.js';
 import { SPAN } from './chase.js';
 import { createAir } from './air.js';
 import { S } from './coords.js';
+import { dayTime } from './daylight.js';
+import { Field, turf } from './field.js';
 import { createMirror, NO_MIRROR } from './mirror.js';
 import { ball, box, build, cyl, part } from './models.js';
 import { shared } from './surface.js';
@@ -25,13 +27,6 @@ function tiles() {   // 복도: 큰 네모 타일과 가운데를 따라가는 �
   both((k) => out.push(part(flat(0.28, 0.02, L), '#d9b565', [k * (HW - 0.5), 0.005, L / 2])));
   return [...out, part(flat(24, 0.1, L), '#6d7c77', [0, -0.16, L / 2])];
 }
-function ground() {   // 운동장: 달리기 트랙과 잔디
-  const out = [part(flat(HW * 2 + 1.6, 0.2, L), '#6a98ad', [0, -0.1, L / 2], { m: 'plain' })];
-  for (let i = 0; i < 6; i++) out.push(part(flat(0.13, 0.02, L), '#dfeaf0', [(i - 2.5) * 3.2, 0.005, L / 2]));
-  both((k) => { out.push(part(flat(0.5, 0.26, L), '#e9e4da', [k * (HW + 1), -0.02, L / 2])); for (let i = 0; i < 8; i++) out.push(part(flat(14, 0.2, L / 8), i % 2 ? '#7fae62' : '#8ab86c', [k * (HW + 8.2), -0.1, (i + 0.5) * L / 8])); });
-  return out;
-}
-
 /* ---------- 옆 풍경 ---------- */
 const plant = (x, z, s = 1) => [part(cyl(0.5 * s, 0.35 * s, 0.7 * s, 12), '#d9793f', [x, 0.35 * s, z], { m: 'terracotta' }), part(ball(), '#4fa85f', [x, 1.2 * s, z], { s: [0.75 * s, 0.75 * s, 0.7 * s], m: 'leaf' }), part(ball(), '#63c272', [x + 0.3 * s, 1.65 * s, z + 0.1], { s: 0.45 * s, m: 'leaf' })];
 const desk = (x, z, i) => [
@@ -57,12 +52,16 @@ const hallSide = () => both((k) => {
 });
 const hallWalls = () => both((k) => [part(flat(0.4, 7.5, L), '#f1e2c8', [k * (WALL + 0.2), 3.75, L / 2], { m: 'wall' }), part(flat(0.1, 1.2, L), '#8fb9c9', [k * WALL, 0.6, L / 2], { m: 'painted' })]);
 
-const tree = (x, z, s) => [part(cyl(0.28 * s, 0.4 * s, 2.2 * s, 9), '#8a6242', [x, 1.1 * s, z], { m: 'bark' }), [[0, 3.2, 0, 1.5], [0.9, 2.7, 0.4, 1.05], [-0.8, 2.8, -0.4, 1.1], [0.1, 4.2, 0.1, 1]].map(([dx, y, dz, r], i) => part(ball(12, 9), ['#5fae5a', '#74c069', '#54a052', '#86cc74'][i], [x + dx * s, y * s, z + dz * s], { s: r * s, m: 'leaf' }))];
-const bushes = (k, z) => every(3, (i) => part(ball(10, 7), i % 2 ? '#6fb765' : '#5da558', [k * (HW + 2.3 + (i % 2) * 0.5), 0.45, z + i * 1.1], { s: [0.85, 0.75, 0.8], m: 'leaf' }));
-const seat = (k, z) => [part(box(0.9, 0.16, 3.2, 0.05), '#e0a76a', [k * (HW + 2.3), 0.85, z], { m: 'wood' }), both((b) => part(box(0.7, 0.8, 0.2, 0.05), '#6f7d8c', [k * (HW + 2.3), 0.4, z + b * 1.2], { m: 'steel' }))];
-const fence = (k) => [every(8, (i) => part(cyl(0.1, 0.1, 2.6, 7), '#f4f7f8', [k * (HW + 10.5), 1.3, (i + 0.5) * L / 8], { m: 'steel' })), [0.7, 1.5, 2.3].map((y) => part(flat(0.1, 0.12, L), '#f4f7f8', [k * (HW + 10.5), y, L / 2], { m: 'steel' }))];
-const flags = (k, z) => [part(cyl(0.07, 0.07, 3.6, 7), '#ffffff', [k * (HW + 1.7), 1.8, z], { m: 'steel' }), part(flat(0.06, 0.8, 1.3), k > 0 ? '#ff8fa3' : '#5ec8ff', [k * (HW + 1.7), 3.1, z + 0.7], { m: 'cotton' })];
-const yardSide = () => both((k) => [tree(k * (HW + 5.4), k > 0 ? 4 : 10, 1.15), tree(k * (HW + 6.4), k > 0 ? 17 : 22, 1), bushes(k, k > 0 ? 8.5 : 14.4), seat(k, k > 0 ? 13.2 : 5), flags(k, k > 0 ? 1 : 18.5), fence(k)]);
+const WARM = ['#7f9c48', '#9db052', '#6c8b42', '#bdb95c'];   // 노을에 물든 잎
+const tree = (x, z, s) => [part(cyl(0.28 * s, 0.4 * s, 2.2 * s, 9), '#8a6242', [x, 1.1 * s, z], { m: 'bark' }), [[0, 3.2, 0, 1.5], [0.9, 2.7, 0.4, 1.05], [-0.8, 2.8, -0.4, 1.1], [0.1, 4.2, 0.1, 1]].map(([dx, y, dz, r], i) => part(ball(9, 7), WARM[i], [x + dx * s, y * s, z + dz * s], { s: r * s, m: 'leaf' }))];
+const bushes = (k, z) => every(3, (i) => part(ball(10, 7), i % 2 ? '#8faa50' : '#769a49', [k * (HW + 2.3 + (i % 2) * 0.5), 0.45, z + i * 1.1], { s: [0.85, 0.75, 0.8], m: 'leaf' }));
+/** 나무 울타리: 기둥 사이에 가로대가 살짝 어긋나게 걸려 있다 */
+const fence = (k, x = HW + 5.6) => every(6, (i) => { const z = (i + 0.5) * L / 6; return [part(box(0.26, 1.7, 0.26, 0.06), '#c9a47c', [k * x, 0.8, z], { r: [0, 0.2 * i, 0.04 * (i % 3 - 1)], m: 'bark' }), [0.65, 1.25].map((y, j) => part(box(0.14, 0.18, L / 6 + 0.3, 0.05), j ? '#d9b78f' : '#cba67c', [k * x + 0.05, y, z + L / 12], { r: [0.03 * ((i + j) % 3 - 1), 0, 0], m: 'bark' }))]; });
+const bale = (x, z, r = 0.9) => [part(cyl(r, r, 1.5 * r, 18), '#d9b45e', [x, r, z], { r: [0, 0.3, Math.PI / 2], m: 'fluff' }), [0.3, 0.62].map((q) => part(cyl(r * q, r * q, 1.54 * r, 14), q > 0.5 ? '#c79c48' : '#e6c877', [x, r, z], { r: [0, 0.3, Math.PI / 2], m: 'fluff' }))];
+const rock = (x, z, s) => [part(ball(8, 6), '#a7a2b0', [x, 0.25 * s, z], { s: [0.7 * s, 0.5 * s, 0.6 * s], m: 'terracotta' }), part(ball(7, 5), '#bdb6bf', [x + 0.55 * s, 0.14 * s, z + 0.3 * s], { s: 0.34 * s, m: 'terracotta' })];
+const yardSide = () => both((k) => [bushes(k, k > 0 ? 8.5 : 14.4), rock(k * (HW + 1.7), k > 0 ? 20.5 : 5.5, 1), k > 0 ? bale(HW + 3.6, 14) : bale(-HW - 3.8, 19.5)]);
+/** 울타리와 그 너머. 좁은 화면에서는 보이지 않으므로 그리지 않는다 */
+const yardFar = () => both((k) => [tree(k * (HW + 7.6), k > 0 ? 4 : 10, 1.2), tree(k * (HW + 8.6), k > 0 ? 17 : 22, 1), tree(k * (HW + 14), k > 0 ? 11 : 3, 1.35), bale(k * (HW + 11), k > 0 ? 21 : 15, 1.1), fence(k), every(5, (i) => tree(k * (HW + 21 + (i * 7) % 5), (i * 11 + (k > 0 ? 3 : 8)) % 24, 1.2 + (i % 3) * 0.25))]);
 
 /* ---------- 구간이 바뀌는 곳과 끝 ---------- */
 /** 구간 사이 문: 기둥과 활짝 열린 문짝은 길 밖에, 길 위에는 문턱만 */
@@ -89,28 +88,30 @@ function shade(w, d) {
 }
 
 /** 조각 하나: 바닥·벽은 비치지 않는 층에, 가구는 그림자와 비침이 있는 층에 */
-const KITS = { class: [() => [boards(TONES.class), classWalls()], classSide], hall: [() => [tiles(), hallWalls()], hallSide], yard: [ground, yardSide] };
+const KITS = { class: [() => [boards(TONES.class), classWalls()], classSide], hall: [() => [tiles(), hallWalls()], hallSide], yard: [null, yardSide] };   // 들판의 바닥과 풀은 field.js가 만든다
 const COPIES = 4, BEFORE = 12;   // 화면을 덮는 조각 수, 창 위로 더 보이는 길이(3D 칸)
 
 export class Track {
   constructor(material) {
     this.group = new Group(); this.kits = {};
     const mesh = (geo, solid) => { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = solid; if (!solid) m.layers.set(NO_MIRROR); this.group.add(m); return m; };
-    for (const [k, [base, side]] of Object.entries(KITS)) { const a = build(base()), b = build(side()); this.kits[k] = every(COPIES, () => [mesh(a, false), mesh(b, true)]); }
+    const f = this.field = new Field(), outer = turf(), beyond = build(yardFar()), wide = (m) => { m.userData.field = 'wide'; return m; }, add = (m) => { m.receiveShadow = true; m.layers.set(NO_MIRROR); this.group.add(m); return m; };
+    for (const [k, [base, side]] of Object.entries(KITS)) { const a = base && build(base()), b = build(side()); this.kits[k] = every(COPIES, () => (base ? [mesh(a, false), mesh(b, true)] : [add(new Mesh(f.path, f.floor)), mesh(b, true), mesh(outer, false), wide(mesh(beyond, true)), ...f.tile().map(add)])); }
     this.doors = [mesh(build(doorway()), true), mesh(build(doorway()), true)]; this.front = mesh(build(front()), false); this.pillars = mesh(build(pillars()), true); this.line = mesh(build(finishLine()), false); this.leaves = [-1, 1].map((k) => mesh(build(leaf(k)), true)); this.open = 0;
     this.ao = new Group(); this.ao.add(shade(SIDE * 2, 5)); this.air = createAir(); this.mirror = createMirror(SIDE * 2, HH * 2 + 20, 4);
     for (const o of [...this.air.group.children, ...this.ao.children, this.mirror]) o.layers.set(NO_MIRROR); this.group.add(this.ao, this.air.group, this.mirror);
   }
   /** dist: 지나온 길(게임 좌표). zones: 구간 목록. gate: 교문의 창 안 y (없으면 null). clear: 이겼으면 교문이 열린다 */
-  sync({ dist = 0, zones = [{ from: -1e9, kind: 'class' }], gate = null, clear = false } = {}, now = 0, dt = 0) {
+  sync({ dist = 0, zones = [{ from: -1e9, kind: 'class' }], gate = null, clear = false, hero = null, front = null } = {}, now = 0, dt = 0) {
     const z0 = -HH - dist * S, kind = (u) => { let k = zones[0].kind; for (const q of zones) if (u >= q.from) k = q.kind; return k; }, used = { class: 0, hall: 0, yard: 0 };
     for (const list of Object.values(this.kits)) for (const pair of list) for (const m of pair) m.visible = false;
-    for (let i = Math.floor((dist * S - BEFORE) / L); used.class + used.hall + used.yard < COPIES; i++) { const k = kind(i * SPAN + 1), pair = this.kits[k][used[k]++]; for (const m of pair) { m.visible = true; m.position.z = z0 + i * L; } }
+    for (let i = Math.floor((dist * S - BEFORE) / L); used.class + used.hall + used.yard < COPIES; i++) { const k = kind(i * SPAN + 1), pair = this.kits[k][used[k]++]; for (const m of pair) { m.visible = this.field.shows(m); m.position.z = z0 + i * L; } }
     this.doors.forEach((d, i) => { const q = zones[i + 1]; d.visible = !!q && Math.abs(z0 + q.from * S) < 40; if (d.visible) d.position.z = z0 + q.from * S; });
     this.front.position.z = z0 - 2.6; this.ao.position.z = z0 - 0.1; this.front.visible = this.front.position.z > -HH - 24;
     const near = gate !== null && gate < EchoSim.H + 380, zg = (gate - EchoSim.H / 2) * S + 0.4; this.open += ((clear ? 1 : 0) - this.open) * Math.min(1, 0.05 * dt);
     for (const m of [this.pillars, this.line, ...this.leaves]) { m.visible = near; m.position.z = zg; } this.leaves.forEach((m, i) => { m.position.x = (i ? 1 : -1) * this.open * (HW - 1); });
     const yard = zones.find((q) => q.kind === 'yard'), zy = yard ? z0 + yard.from * S : 1e4;   // 이 z부터는 바깥이라 온통 햇빛이다
-    shared.uRoll.value = (dist * S) % 960; shared.uYard.value = this.mirror.material.uniforms.uYard.value = zy; this.air.tick(now, dist * S, Math.max(0, Math.min(1, (zy + HH) / (HH * 2))));
+    if (yard) this.field.sync(hero, dist, front, dt);
+    this.day = dayTime(dist, zones); shared.uRoll.value = (dist * S) % 960; shared.uYard.value = this.mirror.material.uniforms.uYard.value = zy; this.air.tick(now, dist * S, Math.max(0, Math.min(1, (zy + HH) / (HH * 2))));
   }
 }

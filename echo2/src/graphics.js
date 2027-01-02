@@ -7,6 +7,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCinema } from './cinema.js';
 import { H, toWorld } from './coords.js';
+import { airAt, sunAt } from './daylight.js';
+import { NEAR } from './field.js';
 import { NO_MIRROR } from './mirror.js';
 import { shared, SUN, useRealTextures } from './surface.js';
 import { EFFECTS } from './words.js';
@@ -35,7 +37,7 @@ export function createGraphics(renderer, scene, camera, view, saved = {}) {
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   const cinema = createCinema(), edge = new Vector3(); composer.addPass(cinema);
 
-  const mats = Object.values(view.materials);
+  const field = view.room.field, mats = [...Object.values(view.materials), ...Object.values(field.materials)];
   function apply() {
     const L = LIGHT[skin], real = skin === 'real';
     sky.intensity = L.sky; sun.intensity = L.sun; sun.castShadow = flags.shadow; bloom.strength = L.bloom;
@@ -44,8 +46,13 @@ export function createGraphics(renderer, scene, camera, view, saved = {}) {
     shared.uReal.value = real && flags.material ? 1 : 0; shared.uRimOn.value = flags.material ? 1 : 0; shared.uAo.value = flags.ao ? 1 : 0; shared.uSunlight.value = flags.sunlight ? 1 : 0;
     const had = !!scene.fog; scene.fog = flags.fog ? fog : null; if (had !== flags.fog) for (const m of mats) m.needsUpdate = true;
     view.room.ao.visible = flags.ao; view.contact.mesh.layers.set(flags.ao ? NO_MIRROR : 1); view.room.air.group.visible = flags.sunlight;
-    bloom.enabled = flags.bloom; cinema.enabled = flags.cinema; view.sparks.on = flags.impact; view.room.mirror.visible = flags.mirror && !light;
+    bloom.enabled = flags.bloom; cinema.enabled = flags.cinema; view.sparks.on = flags.impact; view.room.mirror.visible = flags.mirror && !light; field.on = flags.grass; view.birds.on = flags.birds;
     for (const p of view.pools) { p.lineOn = flags.line; p.furOn = flags.fur && flags.material; }
+  }
+  /** 지나온 길에 맞춰 해의 높이와 공기 색을 바꾼다 (Sunset 스위치) */
+  function daylight() {
+    const day = flags.sunset ? view.room.day || 0 : 0; shared.uDusk.value = day; cinema.uniforms.uDusk.value = day;
+    sunAt(day, sun.position).multiplyScalar(28); airAt('fog', day, fog.color); airAt('back', day, scene.background);
   }
   apply();
   return {
@@ -60,14 +67,15 @@ export function createGraphics(renderer, scene, camera, view, saved = {}) {
     /** 카메라 거리에 맞춰 안개가 교실 뒤쪽에만 옅게 끼도록 */
     resize(w, h, ratio, distance) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h);
+      const reach = (z) => { const a = edge.set(0, 0, z).project(camera).x, b = edge.set(10, 0, z).project(camera).x; return 10 / Math.max(1e-6, b - a); }; field.wide = reach(-16) > NEAR;   // 화면 위쪽(가장 넓게 보이는 곳)에서 옆으로 보이는 거리
       fog.near = distance + 3; fog.far = distance + 62;
       view.room.mirror.getRenderTarget().setSize(Math.ceil(w * ratio * 0.5), Math.ceil(h * ratio * 0.5));
       const row = (y) => { const q = toWorld(0, y); return edge.set(q.x, q.y, q.z).project(camera).y / 2 + 0.5; };   // 경기장이 놓인 화면 높이
       cinema.uniforms.uPx.value.set(1 / w, 1 / h); cinema.uniforms.uBand.value.set(row(H), row(0));
     },
     /** 해상도를 낮춰도 느릴 때 부른다 */
-    relax() { if (!light) { light = true; apply(); } },
+    relax() { if (!light) { light = true; field.relax(true); apply(); } },
     /** hit: 부딪혔을 때 화면이 흔들리는 세기 */
-    render(hit = 0) { cinema.uniforms.uHit.value = Math.min(1, hit / 10); if (flags.bloom || flags.cinema) composer.render(); else renderer.render(scene, camera); },
+    render(hit = 0) { daylight(); cinema.uniforms.uHit.value = Math.min(1, hit / 10); if (flags.bloom || flags.cinema) composer.render(); else renderer.render(scene, camera); },
   };
 }

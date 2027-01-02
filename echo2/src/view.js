@@ -1,4 +1,5 @@
 /* 규칙(1편 sim)의 상태를 읽어 3D로 옮긴다. 규칙의 값은 절대 바꾸지 않는다. */
+import { Birds } from './birds.js';
 import { Color, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import EchoSim from '../../src/sim.js';
 import { S, toWorld } from './coords.js';
@@ -73,6 +74,7 @@ export class View {
     this.bullet = pool(ITEM.pencil(), lit, 500);
     this.shotOut = pool(new SphereGeometry(1, 10, 8), glow(9), 320, { order: 9 }); this.shotIn = pool(new SphereGeometry(1, 8, 6), glow(10), 320, { order: 10 });
     this.bits = pool(ITEM.cube(), lit, 260);
+    this.birds = new Birds((geo) => pool(geo, m.toy, 40, { shadow: true }));
     this.sign = new Mesh(clinicSign(), m.room); this.sign.castShadow = true; this.sign.visible = false; scene.add(this.sign);   // 보건실 표지판
     this.skin = 'toy'; this.sky = () => 600; this.reset();   // sky(y): 화면 위로 벗어나는 높이 (카메라가 정해지면 바뀐다)
   }
@@ -91,7 +93,7 @@ export class View {
 
   reset() {
     this.seen = new WeakMap(); this.particles = []; this.waves = []; this.ghost = null; this.shake = 0; this.cheer = this.ouch = this.treat = 0; this.moods = {};
-    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0; this.sparks.clear(); this.glows = []; this.dist = 0; this.shrink = 0; this.near = 0; this.goal = null;
+    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0; this.sparks.clear(); this.glows = []; this.dist = 0; this.shrink = 0; this.near = 0; this.goal = null; this.birds.clear(); this.room.field.clear();
   }
 
   burst(x, y, color, n, power = 1, kind = 'cube') {
@@ -209,7 +211,8 @@ export class View {
     this.talk.length = 0; shared.uTime.value = (now / 1000) % 1000;
     const run = sim.run === true, roll = (sim.dist || 0) - this.dist; this.dist = sim.dist || 0;   // run: 추격전에서 달리는 중
     if (roll) { for (const l of [this.particles, this.waves, this.glows]) for (const o of l) o.y -= roll; if (this.goal) this.goal.y -= roll; }   // 바닥에 남은 흔적도 길과 함께 흐른다
-    this.room.sync({ dist: this.dist, zones: sim.zones, gate: sim.gate ? sim.gate() : null, clear: sim.result === 'clear' || !!sim.bossDead }, now, dt);
+    this.room.sync({ dist: this.dist, zones: sim.zones, gate: sim.gate ? sim.gate() : null, clear: sim.result === 'clear' || !!sim.bossDead, hero: stage ? null : sim.player, front: run ? sim.front() : null }, now, dt);
+    const field = (sim.zones || []).find((z) => z.kind === 'yard'); this.birds.sync({ from: field ? field.from : null, dist: this.dist, hero: stage ? null : sim.player, run }, now, dt);
     const p = sim.player, toPlayer = (x, y) => Math.atan2(p.x - x, p.y - y), fl = this.floor, add = (k, x, y, h, s, ...r) => this.item[k].add(toWorld(x, y, h), s * S, ...r);
 
     // 나

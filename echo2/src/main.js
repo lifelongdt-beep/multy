@@ -4,7 +4,8 @@ import EchoSim from '../../src/sim.js';
 import '../../src/audio.js';
 import '../../src/music.js';
 import { Chase as Sim } from './chase.js';
-import { fitCamera, skyline, toWorld } from './coords.js';
+import { fitCamera, gazeOf, skyline, toWorld } from './coords.js';
+import { Follow } from './follow.js';
 import { loadEchoes, loadLook, saveEchoes, saveLook } from './store.js';
 import { Scaler } from './scaler.js';
 import { View } from './view.js';
@@ -24,7 +25,7 @@ function start() {
   const input = createInput(canvas), hud = createHud({ onPick: pick, input });
   let { echoes, runs } = loadEchoes(storage), state = 'menu', sim = new Sim({ seed: 1, echoes: [] });
   let last = performance.now(), acc = 0, slow = 0, endWait = 0, now = 0, lost = false;
-  const cap = Math.min(2, window.devicePixelRatio || 1), base = { p: null };
+  const cap = Math.min(2, window.devicePixelRatio || 1), base = { p: null, z: 0 }, follow = new Follow();
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), scaler = new Scaler(cap);
   let saved = true, options = false, sample = null;
 
@@ -35,7 +36,7 @@ function start() {
     const wide = w / h >= 1.2, head = wide ? 62 : 94, foot = wide ? 16 : 86 + (parseFloat(getComputedStyle($('fps')).paddingBottom) || 0);
     const bar = options && !wide ? h - $('settings').getBoundingClientRect().top + 4 : 0;
     const d = fitCamera(camera, w / h, Math.min(0.2, head / h), Math.max(Math.min(0.2, foot / h), Math.min(0.34, bar / h)));
-    base.p = camera.position.clone(); view.sky = skyline(camera); gfx.resize(w, h, scaler.ratio, d);
+    base.p = camera.position.clone(); base.z = gazeOf(camera); view.sky = skyline(camera); gfx.resize(w, h, scaler.ratio, d);
   }
   addEventListener('resize', resize); resize();
   const spot = new Vector3(), at = (x, y, h) => { const q = toWorld(x, y, h); spot.set(q.x, q.y, q.z).project(camera); return { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight }; };
@@ -52,15 +53,15 @@ function start() {
 
   /** 그래픽 옵션용 한 장면: 여러 적이 둘러싼 순간에서 멈춰 있다 (효과마다 무엇이 바뀌는지 보이도록) */
   function preview() {
-    const s = new Sim({ seed: 137, echoes: [], world: 'school' });
-    while (s.tick < 2190 && !s.over) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
+    const s = new Sim({ seed: 526, echoes: [], world: 'school' });   // 위쪽은 복도(바닥 비침·창문 햇살), 아래쪽은 들판(풀·꽃·새·노을)인 순간
+    while (s.tick < 4320 && !s.over) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
     s.player.inv = 0; return s;
   }
   /** 그래픽 옵션 열고 닫기. 놀던 중이면 멈춘 그 장면을, 시작 화면이면 미리보기 장면을 보여 준다 */
   function setOptions(on) {
     if (on === options) return;
     options = on; hud.show('settings', on); document.body.classList.toggle('options', on);
-    if (state === 'menu') { view.reset(); if (on) sample ||= preview(); }
+    if (state === 'menu') { view.reset(); follow.reset(); if (on) sample ||= preview(); }
     resize();
   }
 
@@ -74,11 +75,11 @@ function start() {
 
   function play() {
     Sfx.unlock(); sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, echoes, world: 'school' });
-    view.reset(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); hud.banner(BOSS.run, 130); Sfx.play('boss'); Music.play('school'); Music.resume();
+    view.reset(); follow.reset(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); hud.banner(BOSS.run, 130); Sfx.play('boss'); Music.play('school'); Music.resume();
   }
   function pause() { if (state === 'play' && !endWait) { go('paused'); Music.pause(); } }
   function resume() { if (state === 'paused' && !lost) { go('play'); Music.resume(); } }
-  function menu() { Music.stop(); sim = new Sim({ seed: 1, echoes: [] }); view.reset(); hud.clear(); menuInfo(); go('menu'); }
+  function menu() { Music.stop(); sim = new Sim({ seed: 1, echoes: [] }); view.reset(); follow.reset(); hud.clear(); menuInfo(); go('menu'); }
 
   function finish() {
     const r = EchoSim.addEcho(echoes, sim.exportEcho(), MAX_ECHOES); echoes = r.list; runs += 1;
@@ -130,7 +131,8 @@ function start() {
     } else if (state === 'menu') { now += ms; if (options) view.sync(sample, now, dt); else view.sync(sim, now, dt, true); }
     else if (options) view.sync(sim, now, 0);   // 멈춘 장면에도 외곽선·털 스위치가 바로 보이게
     const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다
-    camera.position.set(base.p.x + (Math.random() - 0.5) * k, base.p.y + (Math.random() - 0.5) * k, base.p.z);
+    const who = gfx.flags.follow && !calm.matches ? (state === 'menu' ? options && sample.player : sim.player) : null;   // 반 박자 늦게 따라가는 카메라
+    follow.step(who || null, state === 'paused' && !options ? 0 : dt).aim(camera, base, [(Math.random() - 0.5) * k, (Math.random() - 0.5) * k]);
     gfx.render(k ? view.shake : 0);
   }
 
