@@ -5,7 +5,7 @@ const { TICK, W, PLAY_BOTTOM } = EchoSim;
 const BOSS_TOP = 125;   // 1편 규칙: 보스는 이 높이 위로 올라가지 못한다
 
 /** 선생님의 보호 원. r: 반지름(1편 46), stay: 기다려 주는 초(1편 7), guard: 선물을 준 뒤에도 더 지켜 주는 초(1편 0), push: 적을 밀어내는 빠르기 */
-export const TEACHER = { r: 80, stay: 10, guard: 6, push: 8 };
+export const TEACHER = { r: 80, stay: 10, guard: 3, push: 8 };
 
 export class Sim extends EchoSim.Sim {
   /** 원이 커졌으므로 경기장 안에 다 들어오는 자리로 옮긴다 */
