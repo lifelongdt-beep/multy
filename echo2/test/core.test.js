@@ -70,7 +70,7 @@ test('해상도: 느릴 때만 내려가고 0.6 아래로는 안 내려간다', 
 
 test('그림 스타일과 효과 스위치를 기억하고, 저장이 깨져도 기본값으로 시작한다', () => {
   const st = fakeStorage(); assert.deepEqual(loadLook(st), { skin: 'real', flags: {} });
-  saveLook(st, { skin: 'toy', flags: { bloom: false } }); assert.deepEqual(loadLook(st), { skin: 'toy', flags: { bloom: false } });
+  saveLook(st, { skin: 'toy', flags: { shadow: false } }); assert.deepEqual(loadLook(st), { skin: 'toy', flags: { shadow: false } });
   for (const bad of ['{', 'null', '{"skin":"x","flags":3}']) assert.deepEqual(loadLook(fakeStorage({ [LOOK_KEY]: bad })), { skin: 'real', flags: {} });
   assert.ok(LOOK_KEY.startsWith('echo2-') && LOOK_KEY !== KEY);
 });

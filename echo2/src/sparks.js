@@ -1,4 +1,4 @@
-/* 빛 조각: 총알 꼬리, 튀는 불꽃, 빛기둥. 모두 한 번에 그린다 (Impact 스위치) */
+/* 빛 조각: 총알 꼬리, 튀는 불꽃, 빛기둥. 모두 한 번에 그리고, 늘 켜져 있다 */
 import { Color, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 import { S, toWorld } from './coords.js';
 
@@ -24,7 +24,7 @@ export class Sparks {
   constructor(parent, cap = 1500) {
     const quad = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
     const attr = (name, n) => { const a = new InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(DynamicDrawUsage); g.setAttribute(name, a); return a; };
-    this.pos = attr('aPos', 3); this.axis = attr('aAxis', 4); this.glow = attr('aGlow', 4); this.cap = cap; this.geo = g; this.on = true;
+    this.pos = attr('aPos', 3); this.axis = attr('aAxis', 4); this.glow = attr('aGlow', 4); this.cap = cap; this.geo = g;
     this.mesh = new Mesh(g, new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; parent.add(this.mesh);
     this.begin(); this.clear();
   }
@@ -43,7 +43,7 @@ export class Sparks {
   }
   /** 위로 솟는 빛기둥 */
   pillar(x, y, size, high, color, power = 0.9, max = 34) { this._live({ kind: 'pillar', x, y, size, high, c: new Color(color), power, t: 0, max }); }
-  _live(q) { if (this.on && this.live.length < 260) this.live.push(q); }
+  _live(q) { if (this.live.length < 260) this.live.push(q); }
   tick(dt) {
     for (const q of this.live) {
       q.t += dt; const k = Math.max(0, 1 - q.t / q.max);
@@ -52,5 +52,5 @@ export class Sparks {
     }
     this.live = this.live.filter((q) => q.t < q.max);
   }
-  end() { if (!this.on) this.n = 0; this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of [this.pos, this.axis, this.glow]) a.needsUpdate = true; }
+  end() { this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of [this.pos, this.axis, this.glow]) a.needsUpdate = true; }
 }

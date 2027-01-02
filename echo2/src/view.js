@@ -103,7 +103,7 @@ export class View {
   }
 
   /** 발밑에서 번지는 빛. 캐릭터 색을 덮지 않도록 바닥에만 깐다 */
-  glow(x, y, r, c, a, max = 22) { if (this.sparks.on) this.glows.push({ x, y, r, c, a, max, t: 0 }); }
+  glow(x, y, r, c, a, max = 22) { this.glows.push({ x, y, r, c, a, max, t: 0 }); }
 
   /** 규칙이 알린 사건 중 눈에 보이는 것 */
   event(ev, sim) {
@@ -307,7 +307,7 @@ export class View {
     }
 
     // 구슬·회복 아이템·공격
-    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else { const s = 5.8 + Math.min(3, g.v * 0.5), w = (now / 620 + g.x * 0.37 + g.y * 0.011) % 3; add('gem', g.x, g.y, 9 + bob, s, now / 700 + g.x); this.sparks.add(g.x, g.y, 9 + bob, s * 2.3, '#2dffa6', 0.5); if (w < 0.5) { const k = Math.sin(w * Math.PI * 2) * s; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.sparks.add(g.x + a * k * 1.1, g.y, 13 + bob + b * k * 1.1, 1.5, '#eafff4', 1.6, -a * k, 0, -b * k); } } }
+    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else add('gem', g.x, g.y, 9 + bob, 5.8 + Math.min(3, g.v * 0.5), now / 700 + g.x); }
     for (const b of sim.bullets) { const e = b.owner === 'echo', c = e ? ECHO : b.crit ? CRIT : BULLET[b.tier % BULLET.length]; this.sparks.add(b.x - b.vx * 3, b.y - b.vy * 3, 15, e ? 4 : b.crit ? 8 : 6, c, e ? 0.8 : 1.8, b.vx * 3.8, b.vy * 3.8); this.bullet.add(toWorld(b.x, b.y, 15), (e ? 4 : 5.5 + (b.crit ? 2 : 0)) * S, Math.atan2(b.vx, b.vy), 0, now / 90, c); }
     for (const o of sim.orbs) { const e = o.owner === 'echo'; this.item.orb.add(toWorld(o.x, o.y, 15), (e ? 4.5 : 7) * S, -o.ang, 0, 0, e ? ECHO : WHITE); }
     const red = tint.set('#ff3d55');

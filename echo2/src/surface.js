@@ -245,7 +245,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
           vec3 g = sign(dd) * (dH.x * r1 + dH.y * r2); normal = normalize(max(abs(dd), 1e-9) * normal - g);
         }`)
       .replace('#include <lights_fragment_begin>', BEGIN_LIGHT)
-      .replace('#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, 0.0, 5.0);   // 반짝이는 점 하나가 너무 밝으면 빛 번짐이 화면을 하얗게 덮는다\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, 0.0, 5.0);   // 반짝이는 점 하나가 너무 밝으면 그 둘레가 거칠게 깨져 보인다\n#include <opaque_fragment>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= occ * skyColor(vWorld, ${rig ? '0.3' : '1.0'}); reflectedLight.indirectSpecular *= occ * occ; reflectedLight.directDiffuse *= mix(1.0, occ, 0.35);
         float ndv = saturate(dot(normal, normalize(vViewPosition)));

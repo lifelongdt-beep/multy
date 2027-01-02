@@ -170,14 +170,14 @@ async function finish() {
 
 async function optionSizes() {
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) await step(`화면 ${w}×${h}에서 그래픽 옵션을 열어도 교실이 다 보인다`, async () => {
-    const p = await open({ width: w, height: h }, () => localStorage.setItem('echo2-look', '{"skin":"toy","flags":{"bloom":false,"shadow":false}}')), before = () => p.evaluate(() => { const q = __echo2.at(0, 640, 0); return `${q.x.toFixed(6)} ${q.y.toFixed(6)}`; }), home = await before();
+    const p = await open({ width: w, height: h }, () => localStorage.setItem('echo2-look', '{"skin":"toy","flags":{"shadow":false}}')), before = () => p.evaluate(() => { const q = __echo2.at(0, 640, 0); return `${q.x.toFixed(6)} ${q.y.toFixed(6)}`; }), home = await before();
     const check = async () => {
       assert.ok(!(await p.isVisible('#menu .panel')) && !(await p.isVisible('#paused .panel')), '다른 창이 남아 있음');
       const r = await p.evaluate(() => { const g = __echo2, b = document.querySelector('#settings').getBoundingClientRect(); return { box: [b.left, b.top, b.right, b.bottom], field: [[0, 0], [360, 0], [360, 640], [0, 640], [180, 640]].map(([x, y]) => g.at(x, y, 0)), chips: [...document.querySelectorAll('.chip')].map((c) => [c.offsetWidth, c.offsetHeight, c.querySelector('small').scrollWidth]) }; }), [l, t, rr, bt] = r.box;
       assert.ok(l >= 0 && t >= 0 && rr <= w && bt <= h && (rr - l) * (bt - t) < w * h * 0.28, JSON.stringify(r.box));
       for (const q of r.field) assert.ok(!(q.x > l + 8 && q.x < rr - 8 && q.y > t + 2 && q.y < bt), `옵션이 경기장을 가림 ${JSON.stringify(r)}`);
       assert.ok(await p.evaluate(() => { const b = document.querySelector('#settings').getBoundingClientRect(); const ok = [...document.querySelectorAll('#settings button')].every((x) => { x.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const q = x.getBoundingClientRect(); return q.left >= b.left && q.right <= b.right && x.scrollWidth <= x.clientWidth; }); document.querySelector('#effects').scrollLeft = 0; return ok; }), '옆으로 밀어도 보이지 않는 단추가 있음');
-      assert.equal(r.chips.length, 12); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
+      assert.equal(r.chips.length, 10); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
     };
     await p.click('#gear'); await p.waitForFunction(() => Object.values(__echo2.view.enemy).filter((e) => e.mesh.count).length >= 4);   // 시작 화면에서도 적이 함께 보인다
     await check(); await p.click('#closeset'); assert.ok(await p.isVisible('#play')); assert.equal(await before(), home); await p.waitForFunction(() => Object.values(__echo2.view.enemy).every((e) => !e.mesh.count));
