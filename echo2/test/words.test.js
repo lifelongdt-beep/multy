@@ -25,7 +25,7 @@ test('화면에 나가는 말에 한국어가 없다', () => {
   const body = read('../index.html').replace(/<head>[\s\S]*<\/head>|<!--[\s\S]*?-->/g, ''); assert.ok(!KO.test(body), body.match(KO)?.input.slice(0, 50));
 });
 test('그래픽 스위치는 켜고 끌 때 화면이 정말 달라지는 것만 있다', () => {
-  assert.deepEqual(Object.keys(words.EFFECTS), ['line', 'shadow', 'sunlight', 'ao', 'material', 'bloom', 'tone', 'impact', 'cinema', 'grass', 'sunset', 'birds', 'follow']);
-  const shown = read('../src/hud.js') + read('../src/graphics.js'); for (const gone of ['fur', 'fog', 'mirror']) assert.ok(!new RegExp(`\\b${gone}\\b`, 'i').test(shown), gone);   // 효과가 잘 보이지 않아 뺀 것들
+  assert.deepEqual(Object.keys(words.EFFECTS), ['line', 'shadow', 'sunlight', 'ao', 'material', 'bloom', 'tone', 'impact', 'cinema', 'grass', 'sunset']);
+  const shown = read('../src/hud.js') + read('../src/graphics.js'); for (const gone of ['fur', 'fog', 'mirror', 'birds', 'follow']) assert.ok(!new RegExp(`\\b${gone}\\b`, 'i').test(shown), gone);   // 효과가 잘 보이지 않아 뺀 것들
 });
 test('말풍선은 짧다', () => { for (const s of Object.values(SAY)) assert.ok(s.length <= 24, s); });

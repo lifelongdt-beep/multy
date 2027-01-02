@@ -35,9 +35,6 @@ export function fitCamera(camera, aspect, topFrac = 0, bottomFrac = 0) {
   return far;
 }
 
-/** 카메라가 바라보는 바닥의 앞뒤 자리 (fitCamera 바로 뒤에 부른다) */
-export const gazeOf = (camera) => camera.position.z - camera.position.y / Math.tan(TILT);
-
 /** 바닥의 세로 자리 y에서 곧장 위로 올라갈 때 화면 위쪽 끝을 벗어나는 높이 (게임 좌표 단위) */
 export function skyline(camera) {
   const c = camera.position.clone(), slope = Math.tan(TILT - camera.fov * Math.PI / 360);

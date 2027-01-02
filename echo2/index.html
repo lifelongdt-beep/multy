@@ -74,7 +74,6 @@
   #settings { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); width: min(calc(100% - 4px), 430px); padding: 6px 5px; border-radius: 16px; background: #fff8eaf2; box-shadow: 0 2px 0 #33244a66; }
   .shead { display: flex; gap: 6px; margin-bottom: 5px; } #settings .seg { flex: 1; margin: 0; padding: 3px; border-radius: 12px; } #settings .seg button { min-height: 38px; border-radius: 10px; font-size: 14px; } #closeset { flex: none; width: 52px; border-radius: 12px; background: var(--green); color: #fff; font-size: 20px; }
   #effects { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 44px); grid-auto-columns: minmax(44px, 1fr); gap: 5px 3px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 11px; } #effects::-webkit-scrollbar { display: none; }
-  @media (max-width: 389px) and (max-aspect-ratio: 6/5) { #effects { grid-auto-columns: 50px; } }   /* 좁은 화면: 옆으로 밀어서 본다. 마지막 단추가 반쯤 걸쳐 더 있음을 알린다 */
   .chip { height: 44px; min-width: 0; padding: 0; border-radius: 11px; background: var(--green); color: #fff; line-height: 1.2; } .chip span { display: block; font-size: 16px; } .chip small { display: block; font-size: 11px; letter-spacing: -.2px; }
   #allfx { flex: none; width: 48px; height: auto; }
   .chip[aria-pressed="false"] { background: #e6d8bd; color: #6a5b78; } .chip[aria-pressed="false"] span { filter: grayscale(1); opacity: .45; }

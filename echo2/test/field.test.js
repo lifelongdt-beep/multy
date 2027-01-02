@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Color, MeshBasicMaterial, Scene, Vector3 } from 'three';
 import EchoSim from '../../src/sim.js';
-import { Birds, CLEAR, FLOCK, perch } from '../src/birds.js';
 import { Chase, SPAN } from '../src/chase.js';
-import { fitCamera, gazeOf, S, toWorld } from '../src/coords.js';
+import { S } from '../src/coords.js';
 import { AFTERNOON, dayTime, sunAt } from '../src/daylight.js';
 import { BLOOMS, FAR, Field, NEAR, paintPath, plantFlowers, plantGrass, sway } from '../src/field.js';
-import { Follow } from '../src/follow.js';
 import { SUN } from '../src/surface.js';
 import { Track } from '../src/track.js';
 import { View } from '../src/view.js';
@@ -46,24 +44,7 @@ test('주인공 자리의 풀이 갈라지고, 지나온 자취는 길과 함께
   const f = new Field(), p = sway.uPush.value, hero = { x: 300, y: 320 }; f.sync(hero, 0, null, 1); assert.deepEqual([p[0].x, p[0].y], [(300 - W / 2) * S, 0]); assert.ok(p[0].z > 1); assert.ok(sway.uFront.value < -100);
   for (let d = 2; d <= 120; d += 2) f.sync(hero, d, 90, 1); const on = p.slice(1).filter((v) => v.z > 0); assert.ok(on.length >= 2); assert.ok(on.every((v) => v.y <= p[0].y + 1e-9 && v.z < p[0].z)); assert.ok(Math.abs(sway.uFront.value - (90 * S - HH)) < 1e-9); f.clear(); f.sync(null, 0, null, 1); assert.ok(p.every((v) => v.z === 0));
 });
-test('새 떼는 쉬다가 주인공이 다가오면 날아오르고, 길 위에서는 높이 난다', () => {
-  const made = [], pool = () => { const p = { n: 0, add: (pos) => { p.n++; p.last = pos; for (const v of Object.values(pos)) assert.ok(Number.isFinite(v)); } }; made.push(p); return p; }, b = new Birds(pool), [rest, fly] = made, from = 5760, u = from + perch(0).u, hero = { x: 180, y: 320 };
-  let dist = u - 560; const go = () => { rest.n = fly.n = 0; b.sync({ from, dist, hero, run: true }, dist * 8, 1); }; go(); assert.ok(b.flocks.length >= 1 && b.flocks[0].list.length === FLOCK); assert.equal(rest.n >= FLOCK, true); assert.equal(fly.n, 0); const f = b.flocks[0];
-  assert.ok(f.list.every((q) => Math.abs(q.x) > HW)); let low = 99, close = 99, flew = false;
-  for (let i = 0; i < 700 && b.flocks.includes(f); i++) { dist += 2; go(); if (f.up) { flew = true; for (const q of f.list) { if (Math.abs(q.x) < HW) low = Math.min(low, q.h); if (f.t > 60) for (const o of f.list) if (o !== q) close = Math.min(close, Math.hypot(o.x - q.x, o.z - q.z, o.h - q.h)); } } }
-  assert.ok(flew && low >= CLEAR - 0.3, `길 위에서 가장 낮은 높이 ${low}`); assert.ok(close > 0.3, `가장 가까운 사이 ${close}`); assert.ok(f.list.every((q) => q.h > 5), '모두 날아올랐다'); assert.ok(!b.flocks.includes(f), '멀리 가면 사라진다');
-  b.on = false; go(); assert.equal(rest.n + fly.n, 0); b.clear(); assert.equal(b.flocks.length, 0); b.sync({ from: null, dist: 0, hero, run: true }, 0, 1); assert.equal(b.flocks.length, 0, '들판 전에는 없다');
-});
-test('새와 들판은 규칙을 바꾸지 않는다 (같은 씨앗이면 화면이 있든 없든 같은 판)', () => {
+test('들판은 규칙을 바꾸지 않는다 (같은 씨앗이면 화면이 있든 없든 같은 판)', () => {
   const a = new Chase(opts(21)), b = new Chase(opts(21)), view = new View(new Scene()); for (let t = 0; !a.over && a.tick < 5200; t++) { const i = runner(a, {}); for (const s of [a, b]) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step(i); } b.drainEvents(); for (const ev of a.drainEvents()) view.event(ev, a); if (t % 5 === 0) view.sync(a, t * 16.7, 5); }
-  assert.deepEqual([a.tick, a.kills, a.player.x, a.player.y, a.dist], [b.tick, b.kills, b.player.x, b.player.y, b.dist]); assert.ok(view.birds.next > 1);
-});
-test('카메라는 반 박자 늦게, 넘치지 않고 따라가며 경기장 모서리는 화면에 남는다', () => {
-  const f = new Follow(), hero = { x: W, y: H }; f.step(hero, 1); assert.ok(f.x < 0.05); let t = 1, last = f.x; while (f.x < 0.5) { f.step(hero, 1); assert.ok(f.x >= last && f.x <= 1); last = f.x; t++; } assert.ok(t > 12 && t < 40, `절반까지 ${t}틱`);
-  for (let i = 0; i < 400; i++) { f.step(hero, 1); assert.ok(f.x <= 1 + 1e-9); } for (const [w, h] of [[390, 844], [320, 568], [844, 390]]) {
-    const cam = new PerspectiveCamera(30, 1, 1, 400); fitCamera(cam, w / h, 94 / h, 86 / h); const base = { p: cam.position.clone(), z: gazeOf(cam) }, v = new Vector3(), see = (x, y) => { const q = toWorld(x, y); cam.updateMatrixWorld(); return v.set(q.x, q.y, q.z).project(cam).clone(); }, home = see(0, H);
-    for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { f.x = x; f.y = y; f.aim(cam, base); for (const [a, b] of [[0, 0], [W, 0], [0, H], [W, H]]) { const q = see(a, b); assert.ok(Math.abs(q.x) < 1.04 && Math.abs(q.y) < 1, `${w}×${h} ${q.x} ${q.y}`); } }
-    f.reset(); f.aim(cam, base); assert.ok(see(0, H).distanceTo(home) < 1e-9, '가운데로 돌아오면 처음 자리와 같다');
-  }
-  f.x = 0.5; for (let i = 0; i < 400; i++) f.step(null, 1); assert.equal(f.x, 0);
+  assert.deepEqual([a.tick, a.kills, a.player.x, a.player.y, a.dist], [b.tick, b.kills, b.player.x, b.player.y, b.dist]); assert.ok(view.room.day > 0.9, '들판까지 갔다');
 });

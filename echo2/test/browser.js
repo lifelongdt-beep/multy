@@ -106,11 +106,11 @@ async function effects() {
     assert.ok(await p.evaluate(() => Object.values(__echo2.gfx.flags).every(Boolean)));
     await p.click('#closeset'); await p.click('#resume');
   });
-  await step('들판에서는 풀·꽃·새가 보이고, 스위치를 끄면 사라지고, 카메라가 주인공을 조금 따라간다', async () => {
+  await step('들판에서는 풀·꽃이 보이고, 스위치를 끄면 사라지고, 주인공이 옆으로 가도 카메라는 제자리에 있다', async () => {
     await p.evaluate(() => { const g = __echo2, s = g.sim; while (!(s.zones[2] && s.zones[2].from - s.dist < 330)) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 1, dy: 0 }); } s.step = () => {}; g.events(); });
-    const see = () => p.evaluate(() => { const v = __echo2.view; return { grass: v.room.field.live.some((m) => m.visible), birds: v.birds.rest.mesh.count + v.birds.fly.mesh.count, dusk: v.materials.room && __echo2.gfx.flags.sunset ? v.room.day : 0, x: __echo2.at(180, 320, 0).x }; });
-    await p.waitForFunction(() => __echo2.view.birds.rest.mesh.count + __echo2.view.birds.fly.mesh.count > 0 && __echo2.at(180, 320, 0).x < innerWidth / 2 - 0.5); const on = await see(); assert.ok(on.grass && on.birds > 0 && on.dusk > 0.5, JSON.stringify(on));
-    await p.evaluate(() => { for (const k of ['grass', 'sunset', 'birds', 'follow']) __echo2.gfx.set(k, false); }); await p.waitForFunction(() => Math.abs(__echo2.at(180, 320, 0).x - innerWidth / 2) < 0.05); const off = await see(); assert.ok(!off.grass && off.birds === 0, JSON.stringify(off));
+    const see = () => p.evaluate(() => { const v = __echo2.view; return { grass: v.room.field.live.some((m) => m.visible), dusk: v.materials.room && __echo2.gfx.flags.sunset ? v.room.day : 0 }; }), home = () => __echo2.sim.player.x > 300 && Math.abs(__echo2.at(180, 320, 0).x - innerWidth / 2) < 0.01;
+    await p.waitForFunction(() => __echo2.view.room.field.live.some((m) => m.visible)); await p.waitForFunction(home); const on = await see(); assert.ok(on.grass && on.dusk > 0.5, JSON.stringify(on));
+    await p.evaluate(() => { for (const k of ['grass', 'sunset']) __echo2.gfx.set(k, false); }); await p.waitForFunction(() => !__echo2.view.room.field.live.some((m) => m.visible)); const off = await see(); assert.ok(!off.grass && off.dusk === 0, JSON.stringify(off));
   });
   await p.context().close();
 }
@@ -177,7 +177,7 @@ async function optionSizes() {
       assert.ok(l >= 0 && t >= 0 && rr <= w && bt <= h && (rr - l) * (bt - t) < w * h * 0.28, JSON.stringify(r.box));
       for (const q of r.field) assert.ok(!(q.x > l + 8 && q.x < rr - 8 && q.y > t + 2 && q.y < bt), `옵션이 경기장을 가림 ${JSON.stringify(r)}`);
       assert.ok(await p.evaluate(() => { const b = document.querySelector('#settings').getBoundingClientRect(); const ok = [...document.querySelectorAll('#settings button')].every((x) => { x.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const q = x.getBoundingClientRect(); return q.left >= b.left && q.right <= b.right && x.scrollWidth <= x.clientWidth; }); document.querySelector('#effects').scrollLeft = 0; return ok; }), '옆으로 밀어도 보이지 않는 단추가 있음');
-      assert.equal(r.chips.length, 14); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
+      assert.equal(r.chips.length, 12); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
     };
     await p.click('#gear'); await p.waitForFunction(() => Object.values(__echo2.view.enemy).filter((e) => e.mesh.count).length >= 4);   // 시작 화면에서도 적이 함께 보인다
     await check(); await p.click('#closeset'); assert.ok(await p.isVisible('#play')); assert.equal(await before(), home); await p.waitForFunction(() => Object.values(__echo2.view.enemy).every((e) => !e.mesh.count));

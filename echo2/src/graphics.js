@@ -41,7 +41,7 @@ export function createGraphics(renderer, scene, camera, view, saved = {}) {
     scene.environmentIntensity = flags.material ? L.env : 0;
     shared.uReal.value = real && flags.material ? 1 : 0; shared.uRimOn.value = flags.material ? 1 : 0; shared.uAo.value = flags.ao ? 1 : 0; shared.uSunlight.value = flags.sunlight ? 1 : 0;
     view.room.ao.visible = flags.ao; view.contact.mesh.layers.set(flags.ao ? 0 : 1); view.room.air.group.visible = flags.sunlight;
-    bloom.enabled = flags.bloom; cinema.enabled = flags.cinema; view.sparks.on = flags.impact; field.on = flags.grass; view.birds.on = flags.birds;
+    bloom.enabled = flags.bloom; cinema.enabled = flags.cinema; view.sparks.on = flags.impact; field.on = flags.grass;
     for (const p of view.pools) p.lineOn = flags.line;
   }
   /** 지나온 길에 맞춰 해의 높이와 공기 색을 바꾼다 (Sunset 스위치) */
