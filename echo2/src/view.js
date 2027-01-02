@@ -68,7 +68,7 @@ export class View {
     this.item = {};
     for (const k of ['milk', 'litter', 'pot', 'toy', 'gift']) this.item[k] = pool(ITEM[k](), m.toy, 12, { shadow: true });
     this.item.gem = pool(ITEM.gem(), m.shiny, 400);
-    this.item.book = pool(ITEM.book(), m.toy, 2, { shadow: true });
+    this.item.book = pool(ITEM.book(), m.toy, 4, { shadow: true });   // 손에 든 책, 타고 나는 책 둘
     for (const k of ['anger', 'heart', 'bang', 'arrow', 'orb', ...LETTERS]) this.item[k] = pool(ITEM[k](), lit, k === 'orb' ? 80 : 120, { order: 4 });
     this.block = {}; for (const k in BLOCK) this.block[k] = pool(BLOCK[k](), m.toy, 12, { shadow: true, line: LINE.block });
     this.bullet = pool(ITEM.pencil(), lit, 500);
@@ -93,7 +93,7 @@ export class View {
 
   reset() {
     this.seen = new WeakMap(); this.particles = []; this.waves = []; this.ghost = null; this.shake = 0; this.cheer = this.ouch = this.treat = 0; this.moods = {};
-    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0; this.sparks.clear(); this.glows = []; this.dist = 0; this.shrink = 0; this.near = 0; this.goal = null; this.birds.clear(); this.room.field.clear();
+    this.hero = new Walker(LEG[this.skin]); this.echoPose = []; this.walkers = {}; this.talk = []; this.escort = null; this.healed = new WeakSet(); this.signT = 0; this.sparks.clear(); this.glows = []; this.dist = 0; this.shrink = 0; this.near = 0; this.lift = this.bank = 0; this.lastX = undefined; this.goal = null; this.birds.clear(); this.room.field.clear();
   }
 
   burst(x, y, color, n, power = 1, kind = 'cube') {
@@ -120,6 +120,8 @@ export class View {
       case 'dropHit': this.shake = Math.max(this.shake, 7); this.glow(ev.x, ev.y, 95, '#ff7a2e', 0.85); sp.burst(ev.x, ev.y, 8, 26, 6, '#ffae52', 2.4, 2.8); this.burst(ev.x, ev.y, '#ff6a4d', 14, 1.2); this.waves.push({ x: ev.x, y: ev.y, r: TUNING.dropR * 1.5, t: 0, c: '#ff8a5c' }); break;
       case 'bump': this.shake = Math.max(this.shake, 3); this.burst(ev.x, ev.y, '#ffe6b8', 5, 0.7); break;
       case 'break': if (!ev.dark) { for (const c of CHIPS[ev.kind]) this.burst(ev.x, ev.y, c, 9, 1.3); this.glow(ev.x, ev.y, 55, '#ffd08a', 0.6, 16); sp.burst(ev.x, ev.y, 14, 12, 4, '#ffdca0', 2); this.shake = Math.max(this.shake, 3); } break;
+      case 'lift': this.waves.push({ x: ev.x, y: ev.y, r: 90, t: 0, c: '#ffe066' }); this.glow(ev.x, ev.y, 90, '#ffd34d', 0.8); sp.burst(ev.x, ev.y, 10, 18, 4, '#ffe066', 2, 2.4); break;
+      case 'land': this.waves.push({ x: ev.x, y: ev.y, r: 50, t: 0, c: '#ffffff' }); this.burst(ev.x, ev.y, '#fff6d8', 7, 0.8); break;
       case 'lungeWarn': this.shake = Math.max(this.shake, 3); break;
       case 'lunge': this.shake = Math.max(this.shake, 7); break;
       case 'caught': this.shake = 12; this.ouch = 50; this.glow(me.x, me.y, 130, '#7a2bff', 0.9, 30); sp.burst(me.x, me.y, 20, 30, 6, '#b478ff', 2.4, 2.8); this.waves.push({ x: me.x, y: me.y, r: 120, t: 0, c: '#b478ff' }); break;
@@ -140,7 +142,13 @@ export class View {
   /** 사람 하나 그리기. g: 걸음(Walker.pose), pose: 몸짓 번호, force: 몸짓 세기 */
   _person(pool, x, y, g, { yaw = g.yaw, pose = POSE.none, force = 1, h = 0, size = 1, color = WHITE, face = [0, 0] } = {}) {
     pool.add(toWorld(x, y, g.h * size + h), PERSON_S[this.skin] * size, yaw, LEAN[this.skin], 0, color, [g.phase, g.amp, poseCode(pose, ...face), force], g.tilt);
-    this.contact.blob(x, y, 15 * size, '#14100f', 0.6 * size);
+    const up = Math.max(0, h - 8) / 50; this.contact.blob(x, y, 15 * size * (1 + 0.5 * up), '#14100f', 0.6 * size / (1 + 0.5 * up));   // 높이 뜨면 그림자가 넓고 옅어진다
+  }
+  /** 공부하며 나는 동안 타고 있는 커다란 책. 빛 꼬리를 길게 남긴다 */
+  _ride(x, y, bank, k, i, now, run) {
+    const h = this.lift + Math.sin(now / 260 + i * 2) * 2.5 * k; this.item.book.add(toWorld(x, y + 3, h - 7), 23 * k * S, 0, -0.1, bank);
+    if (run) for (const [d, c] of [[-22, INK[i]], [0, '#fff1b0'], [22, INK[i + 2]]]) { const long = (26 + 8 * Math.sin(now / 90 + d)) * k; this.sparks.add(x + d, y - 12 - long, h - 4, 4, c, 0.85 * k, 0, long, 0); }
+    return h;
   }
   /** 이름표마다 표정을 기억한다 */
   _face(id, want) { const m = this.moods[id] ||= new Mood(Object.keys(this.moods).length); return m.feel(want, this.now, this.dt); }
@@ -219,14 +227,16 @@ export class View {
     const pulse = 0.5 + 0.5 * Math.sin(now / 200), me = this.hero.step(p.x, p.y + this.dist, dt), happy = this.cheer > 0;
     for (const k of ['cheer', 'ouch', 'treat']) this[k] = Math.max(0, this[k] - dt);
     const mine = stage ? show(now) : heroFace(sim, this, this.hero.still, now), big = stage ? 2.1 : 1, wave = happy || (stage && mine === 'happy');
-    const study = !stage && sim.helperShield(), blink = !study && p.inv > 0 && Math.floor(p.inv / 5) % 2;
-    this._person(this.person.kid, p.x, p.y, me, { yaw: run ? me.yaw * 0.75 : this.shrink > 0 ? this._turned(me.yaw, sim.chaser.x - p.x, sim.chaser.y - p.y) : me.yaw, pose: wave ? POSE.cheer : study ? POSE.hold : POSE.none, h: wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0, color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
+    const air = stage ? 0 : sim.air || 0, fly = air * air * (3 - 2 * air), study = !stage && sim.helperShield(), blink = !air && p.inv > 0 && Math.floor(p.inv / 5) % 2;
+    this.lift = 46 * fly; const bank = clamp((p.x - (this.lastX ?? p.x)) / Math.max(0.5, dt), -3, 3) * -0.07; this.lastX = p.x; this.bank += (bank - this.bank) * Math.min(1, 0.15 * dt);
+    const ride = fly > 0 ? this._ride(p.x, p.y, this.bank, fly, 0, now, run) : 0;
+    this._person(this.person.kid, p.x, p.y, fly > 0 ? { ...me, amp: me.amp * (1 - fly), h: me.h * (1 - fly), tilt: me.tilt * (1 - fly) + this.bank } : me, { yaw: run ? me.yaw * 0.75 : this.shrink > 0 ? this._turned(me.yaw, sim.chaser.x - p.x, sim.chaser.y - p.y) : me.yaw, pose: wave ? POSE.cheer : study ? POSE.hold : POSE.none, h: ride + (wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0), color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
     if (study && !wave) {   // 공부 시간: 책을 펼쳐 들고, 글자가 책에서 떠오른다
-      const c = Math.sin(me.yaw), s = Math.cos(me.yaw), bx = p.x + c * 15, by = p.y + s * 15; add('book', bx, by, 25 + pulse, 10, me.yaw, 0.35);
-      const z = sim.helper, L = 9;   // 얼굴을 가리지 않게 글자는 원 안쪽을 빙 둘러 떠오른다
-      for (let i = 0; i < L; i++) { const t = now / 3000 + i * 0.37, u = t % 1, n = Math.floor(t) + i, g = i * Math.PI * 2 / L + now / 9000; add(LETTERS[n % 3], z.x + Math.cos(g) * z.r * 0.78, z.y + Math.sin(g) * z.r * 0.78, 6 + 46 * u, 8.5 * Math.min(1, 5 * u, 3 * (1 - u)), Math.sin(now / 500 + i) * 0.5, LEAN.toy, 0, tint.set(INK[(n + i) % 4])); }
+      const c = Math.sin(me.yaw), s = Math.cos(me.yaw), bx = p.x + c * 15, by = p.y + s * 15; add('book', bx, by, ride + 25 + pulse, 10, me.yaw, 0.35);
+      const z = sim.helper, L = 9;   // 얼굴을 가리지 않게 글자는 원 안쪽을 빙 둘러 떠오르고, 달리는 동안은 뒤로 흩날린다
+      for (let i = 0; i < L; i++) { const t = now / 3000 + i * 0.37, u = t % 1, n = Math.floor(t) + i, g = i * Math.PI * 2 / L + now / 9000; add(LETTERS[n % 3], z.x + Math.cos(g) * z.r * 0.78, z.y + Math.sin(g) * z.r * 0.78 - (run ? 70 * u * u * fly : 0), 6 + this.lift * 0.5 + 46 * u, 8.5 * Math.min(1, 5 * u, 3 * (1 - u)), Math.sin(now / 500 + i) * 0.5, LEAN.toy, 0, tint.set(INK[(n + i) % 4])); }
     }
-    fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
+    fl.ring(p.x, p.y, (19 + 4 * pulse) * big, 4, '#5dffa0', 0.95); if (!stage) add('arrow', p.x, p.y - 20, this.lift + 60 + 2 * pulse, 4, now / 500, 0, 0, tint.set('#7dffb2'));
     if (sim.cheer > 0) { const a = Math.min(1, sim.cheer / 60); fl.ring(p.x, p.y, 28, 3, '#ff8cc0', 0.8 * a); for (let k = 0; k < 2; k++) { const g = now / 400 + k * Math.PI; add('heart', p.x + Math.cos(g) * 22, p.y + Math.sin(g) * 22, 26, 4 * a, 0); } }
 
     // 에코: 사람이 아니라 상징물. 얼굴이 늘 보이도록 가는 쪽으로 반쯤만 몸을 튼다
@@ -270,9 +280,10 @@ export class View {
       fl.ring(hp.x, hp.y, hp.r, safe ? 6 : 3, '#ffd34d', a, 1, safe ? 0.3 : 0.2);
       if (safe) fl.ring(hp.x, hp.y, hp.r + 6 + 3 * pulse, 2, '#fff1b0', 0.5 + 0.4 * pulse);
       if (guard) fl.ring(hp.x, hp.y, hp.r - 8, 5, '#4cc3ff', 1, hp.guard / (TEACHER.guard * TICK)); else if (hp.prog > 0 && !bye) fl.ring(hp.x, hp.y, hp.r - 8, 5, '#2fe08a', 1, hp.prog / hp.need);
-      this._person(this.person.teacher, hp.x, hp.y, REST, { yaw: toPlayer(hp.x, hp.y) * 0.5 + (safe ? Math.sin(now / 420) * 0.12 : 0), pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a), face: this._face('teacher', bye ? 'happy' : safe ? teach(now) : idle(now, 9)) });
-      if (!bye) this.say(hp.x, hp.y, !safe ? (hp.t % 240 < 140 ? SAY.teacher : SAY.shield) : guard ? `${SAY.safe} ${Math.ceil(hp.guard / TICK)}` : SAY.gift, safe ? 'happy' : '', this.top * 1.5);   // 무엇을 하는 원인지 늘 머리 위에
-      if (hp.state === 'done') add('heart', hp.x, hp.y, 64, 7 * a, 0);
+      const up = fly > 0 && a > 0.05 ? this._ride(hp.x, hp.y, this.bank * 0.7, fly * a, 1, now, run) : 0;
+      this._person(this.person.teacher, hp.x, hp.y, up ? { ...REST, tilt: this.bank * 0.7 } : REST, { h: up, yaw: toPlayer(hp.x, hp.y) * 0.5 + (safe ? Math.sin(now / 420) * 0.12 : 0), pose: bye ? POSE.cheer : POSE.hold, size: 1.12 * Math.max(0.05, a), face: this._face('teacher', bye ? 'happy' : safe ? teach(now) : idle(now, 9)) });
+      if (!bye) this.say(hp.x, hp.y, !safe ? (hp.t % 240 < 140 ? SAY.teacher : SAY.shield) : guard ? `${SAY.safe} ${Math.ceil(hp.guard / TICK)}` : SAY.gift, safe ? 'happy' : '', this.top * 1.5 + up);   // 무엇을 하는 원인지 늘 머리 위에
+      if (hp.state === 'done') add('heart', hp.x, hp.y, 64 + up, 7 * a, 0);
     }
 
     // 도움이 필요한 사람들

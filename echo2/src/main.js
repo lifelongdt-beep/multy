@@ -127,7 +127,7 @@ function start() {
         const boss = sim.bossAlive ? sim.enemies.find((e) => e.type === 'boss') : null; Music.setBoss(!!boss, boss && boss.def);
       } else if ((endWait -= dt) <= 0) { endWait = 0; finish(); }
       if (slow > 0) slow -= dt;
-      view.sync(sim, now, dt); if (state === 'play') { hud.update(sim, dt); hud.mission(view.mission); hud.talk(view.talk, at, { x: sim.player.x, y: sim.player.y, h: view.top }); }
+      view.sync(sim, now, dt); if (state === 'play') { hud.update(sim, dt); hud.mission(view.mission); hud.talk(view.talk, at, { x: sim.player.x, y: sim.player.y, h: view.top + view.lift }); }
     } else if (state === 'menu') { now += ms; if (options) view.sync(sample, now, dt); else view.sync(sim, now, dt, true); }
     else if (options) view.sync(sim, now, 0);   // 멈춘 장면에도 외곽선·털 스위치가 바로 보이게
     const k = state === 'play' && !calm.matches ? view.shake * 0.018 : 0;   // '동작 줄이기' 설정이면 화면을 흔들지 않는다

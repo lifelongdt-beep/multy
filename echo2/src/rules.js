@@ -6,8 +6,12 @@ const BOSS_TOP = 125;   // 1편 규칙: 보스는 이 높이 위로 올라가지
 
 /** 선생님의 보호 원. r: 반지름(1편 46), stay: 기다려 주는 초(1편 7), guard: 선물을 준 뒤에도 더 지켜 주는 초(1편 0), push: 적을 밀어내는 빠르기 */
 export const TEACHER = { r: 80, stay: 10, guard: 3, push: 8 };
+/** 공부하는 동안은 책을 타고 떠 있다. up·down: 떠오르고 내려앉는 시간(틱), calm: 내려앉은 뒤 다치지 않는 시간(틱) */
+export const FLIGHT = { up: 18, down: 26, calm: 24 };
 
 export class Sim extends EchoSim.Sim {
+  /** 떠 있는 정도 (0 = 땅, 1 = 다 떠오름) */
+  air = 0;
   /** 원이 커졌으므로 경기장 안에 다 들어오는 자리로 옮긴다 */
   _spawnHelper() {
     super._spawnHelper();
@@ -25,10 +29,15 @@ export class Sim extends EchoSim.Sim {
   }
 
   step(input) {
-    if (this.helperShield()) this.player.inv = Math.max(this.player.inv, 2);   // 원 안에서는 부딪힘·총알·떨어지는 돌에 다치지 않는다
-    super.step(input);
-    if (!this.over && this.helperShield()) this._keepOut();
+    if (this.helperShield() || this.air > 0) this.player.inv = Math.max(this.player.inv, 2);   // 원 안에서는, 그리고 떠 있는 동안은 부딪힘·총알·떨어지는 돌에 다치지 않는다
+    super.step(input); if (this.over) return;
+    const study = this.helperShield(), was = this.air; this.air = study ? Math.min(1, was + 1 / FLIGHT.up) : Math.max(0, was - 1 / FLIGHT.down);
+    if (study && !was) this._ev({ k: 'lift', x: this.player.x, y: this.player.y });
+    if (was && !this.air) { this.player.inv = Math.max(this.player.inv, FLIGHT.calm); this._ev({ k: 'land', x: this.player.x, y: this.player.y }); this._land(); }
+    if (study) this._keepOut();
   }
+  /** 땅에 내려앉는 순간 */
+  _land() {}
 
   /** 내가 원 안에 있으면 적은 원 안에 들어오지 못하고, 이미 들어와 있으면 밀려난다 */
   _keepOut() {

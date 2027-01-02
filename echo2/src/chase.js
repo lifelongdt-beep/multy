@@ -33,6 +33,7 @@ const KINDS = { class: { small: ['desk'], wide: ['shelf'], roll: ['desk'] }, hal
 const AHEAD = H + 120;  // 새 장애물이 놓이는 줄 (화면 밖)
 const BODY = 3;         // 장애물에 닿는 몸집은 맞는 몸집보다 조금 크다
 const LOW = -90;        // 어둠이 가장 멀리 물러났을 때
+const BESIDE = 50, EDGE = 48;   // 날 때 선생님은 내 옆 이만큼 떨어진 자리에서, 벽에서는 EDGE보다 안쪽에서 난다
 
 export class Chase extends Sim {
   constructor(opts) {
@@ -54,8 +55,7 @@ export class Chase extends Sim {
 
   _pace(t) {
     const left = this.due - t, [a, b] = CHASE.speed;
-    if (left <= CHASE.stop) return b * Math.max(0, left) / CHASE.stop;   // 교문 앞에서는 공부 중이어도 정해진 만큼 간다
-    if (this.helperShield()) return 0;
+    if (left <= CHASE.stop) return b * Math.max(0, left) / CHASE.stop;   // 교문 앞에서는 정해진 만큼만 간다
     const k = clamp(t / CHASE.start, 0, 1); return lerp(a, b, t / (this.due - CHASE.stop)) * k * k * (3 - 2 * k);
   }
 
@@ -78,7 +78,7 @@ export class Chase extends Sim {
     this.gems = this.gems.filter((g) => g.y > F - 6); d.spots = d.spots.filter((s) => s.y > F - 6); this.bullets = this.bullets.filter((b) => b.y > F - 10);
     for (const b of this.blocks) { b.y -= v; if (b.vx) { b.x += b.vx; if (b.x < b.w / 2 || b.x > W - b.w / 2) { b.vx = -b.vx; b.x = clamp(b.x, b.w / 2, W - b.w / 2); } } if (b.flash > 0) b.flash -= 1; }
     this.blocks = this.blocks.filter((b) => b.y + b.h / 2 > F - 4 || (this._smash(b, true), false));
-    const h = this.helper; if (h) { h.y -= v; if (h.state === 'wait' && h.y < F + 24) this._dismiss(); }
+    const h = this.helper; if (h && this.helperShield()) this._glide(h); else if (h) { h.y -= v; if (h.state === 'wait' && h.y < F + 24) this._dismiss(); }
 
     const rs = d.rescue; if (rs) { rs.y -= v; if (rs.state === 'wait' && rs.y < F + 44) { rs.state = 'gone'; rs.fade = 24; for (const e of rs.guards) e.guard = null; this._ev({ k: 'deed', what: 'rescueLeft' }); } if (rs.state === 'gone') rs.y = Math.max(rs.y, F + 30); }
     const es = d.escort; if (es) {   // 곁에 있으면 함께 달리고, 떨어지면 길에 떠밀려 뒤로 처진다
@@ -91,6 +91,14 @@ export class Chase extends Sim {
     for (const ec of this.echoes) if (ec.alive && !ec.down && !ec.inv && ec.y < F) this._hurtEcho(ec, 99);
     if (this.toss > 0.3) { p.y = Math.min(H - p.r, p.y + this.toss * 0.55); this.toss *= 0.85; } else this.toss = 0;
   }
+
+  /** 공부하는 동안: 선생님과 내가 책을 타고 길 위를 나란히 날아간다. 길은 발밑으로 계속 흐르고, 선생님은 내가 가는 쪽으로 따라온다 */
+  _glide(h) {
+    const p = this.player; h.side = p.x < 90 ? 1 : p.x > W - 90 ? -1 : h.side || (h.x < p.x ? -1 : 1);
+    h.x += clamp((clamp(p.x + h.side * BESIDE, EDGE, W - EDGE) - h.x) * 0.2, -4, 4); h.y += clamp((clamp(p.y - 6, EDGE + 10, H - EDGE) - h.y) * 0.2, -4, 4);
+  }
+  /** 내려앉는 자리의 장애물은 부서진다 */
+  _land() { const p = this.player, R = p.r + BODY + 6; if (this.run) this.blocks = this.blocks.filter((b) => Math.abs(b.x - p.x) > b.w / 2 + R || Math.abs(b.y - p.y) > b.h / 2 + R || (this._smash(b), false)); }
 
   /** 길 위의 선생님이 자리를 뜬다 */
   _dismiss() { const h = this.helper; if (h.state !== 'wait') return; h.state = 'gone'; h.guard = 0; h.fade = 30; }
@@ -122,10 +130,10 @@ export class Chase extends Sim {
     for (let i = 0; i < n; i++) { const x = clamp(from + bend * Math.sin(i / n * Math.PI / 2), 16, W - 16), q = y + 26 + i * step; if (!this.blocks.some((b) => Math.abs(b.x - x) < b.w / 2 + 8 && Math.abs(b.y - q) < b.h / 2 + 8)) this.gems.push({ x, y: q, v: 1 }); }
   }
 
-  /** 장애물은 나를 막고 밀며, 총알은 장애물에 막힌다 */
+  /** 장애물은 나를 막고 밀며(떠 있을 때는 발밑으로 지나간다), 총알은 장애물에 막힌다 */
   _solid() {
     const p = this.player, R = p.r + BODY; if (this.bumpT > 0) this.bumpT -= 1;
-    for (const b of this.blocks) {
+    if (!this.air) for (const b of this.blocks) {
       const l = b.x - b.w / 2, r = b.x + b.w / 2, u = b.y - b.h / 2, d = b.y + b.h / 2, x = p.x - clamp(p.x, l, r), y = p.y - clamp(p.y, u, d), q = Math.hypot(x, y); if (q >= R) continue;
       if (q > 0.01) { p.x += x / q * (R - q); p.y += y / q * (R - q); }
       else { const out = [[p.x - l + R, -1, 0], [r - p.x + R, 1, 0], [p.y - u + R, 0, -1], [d - p.y + R, 0, 1]].sort((a, c) => a[0] - c[0])[0]; p.x += out[1] * out[0]; p.y += out[2] * out[0]; }   // 안에 들어갔으면 가까운 변으로

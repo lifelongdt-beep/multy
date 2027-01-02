@@ -11,6 +11,8 @@ const pickCards = (s) => { if (s.choices) s.choose(s.choices[0].id); };
 function go(s, n, { dx = 0, dy = 0, god = true, each } = {}) { for (let i = 0; i < n && !s.over; i++) { if (god) s.player.hp = s.player.maxhp; pickCards(s); s.step({ dx, dy }); if (each) each(s); s.drainEvents(); } return s; }
 /** 적·장애물·예고가 없는 빈 길 */
 function empty(s) { s._spawnLogic = () => {}; s._rows = () => {}; s._attack = () => {}; s.enemies.length = s.ebullets.length = s.bullets.length = s.hazards.length = s.blocks.length = 0; return s; }
+/** 선생님을 만나 막 원 안에 들어선 빈 길 */
+function ride(seed) { const s = make(seed); while (!s.helper) go(s, 1); assert.ok(s.helper.y > H, '앞에서 다가온다'); const h = s.helper; while (h.y > 420) { s.player.x = h.x > 180 ? 20 : 340; go(s, 1); } empty(s); s.player.x = h.x; s.player.y = h.y; return s; }
 
 test('길은 서서히 흐르기 시작해 점점 빨라지고, 대결이 시작될 때 멈춘다', () => {
   const s = make(), v = []; go(s, s.due + 5, { each: (q) => { if (q.helperShield()) q.helper = null; v.push(q.v); } });
@@ -61,10 +63,22 @@ test('덮치기는 빨간 띠로 먼저 알리고 나서 온다', () => {
   const s = make(7); let warn = 0, reach = 0; go(s, s.due, { each: (q) => { const c = q.chaser; if (c.state === 'warn') { warn += 1; assert.equal(c.reach, 0); } else if (warn && c.state === 'lunge') { assert.ok(warn >= 45, `예고 ${warn}틱`); warn = 0; reach += 1; } assert.ok(c.reach <= CHASE.lunge + 1e-6); } });
   assert.ok(reach >= 4, `${reach}번`);
 });
-test('공부하는 동안에는 길도 보스도 멈추고, 마치면 보스가 멀리 밀려난다', () => {
-  const s = make(5); while (!s.helper) go(s, 1); assert.ok(s.helper.y > H, '앞에서 다가온다'); const h = s.helper; while (h.y > 420) go(s, 1); empty(s); s.player.x = h.x; s.player.y = h.y; s.chaser.y = 150; s.chaser.push = 0; go(s, 1); const d = s.dist, hy = h.y;
-  go(s, 40); assert.equal(s.dist, d); assert.equal(h.y, hy); assert.ok(s.chaser.y <= 150); const before = s.chaser.y; while (!(h.guard > 0)) go(s, 1); go(s, 60); assert.ok(s.chaser.y < before - CHASE.study * 0.7, `${before} → ${s.chaser.y}`); assert.equal(s.dist, d);
-  s.player.x = h.x > 180 ? 20 : 340; s.player.y = Math.min(H - 20, h.y + 190); go(s, 5); assert.ok(s.dist > d, '원을 나오면 다시 달린다');
+test('공부하는 동안에는 책을 타고 떠서 길을 계속 간다. 보스는 다가오지 못하고, 마치면 멀리 밀려난다', () => {
+  const s = ride(5), h = s.helper; s.chaser.y = 150; s.chaser.push = 0; const d = s.dist; go(s, 1); assert.ok(s.air > 0);
+  go(s, 40); assert.equal(s.air, 1); assert.ok(s.dist - d > 41 * CHASE.speed[0] * 0.9, `길은 멈추지 않는다: ${s.dist - d}`); assert.ok(s.helperShield(), '선생님이 길에 떠밀려 가지 않는다'); assert.ok(s.chaser.y <= 150);
+  const before = s.chaser.y; while (!(h.guard > 0)) go(s, 1); go(s, 60); assert.ok(s.chaser.y < before - CHASE.study * 0.7, `${before} → ${s.chaser.y}`);
+  let t = 0; while (s.air > 0) { go(s, 1); assert.ok(++t < 400); } assert.ok(!s.helperShield(), '공부가 끝나면 내려앉는다');
+});
+test('나는 동안 선생님은 내가 어디로 가든 옆에서 따라온다', () => {
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+    const s = ride(5), h = s.helper, p = s.player; let n = 0; while (h.state === 'wait') { s.choices = null; empty(s); s.step({ dx, dy }); s.drainEvents(); if (h.state === 'wait') assert.ok(s.helperShield(), `${dx},${dy} ${n}틱: 선생님과 떨어졌다`); assert.ok(++n < 1500); }
+    assert.ok(Math.hypot(h.x - p.x, h.y - p.y) > 20, '나와 겹치지 않는다'); assert.ok(h.x >= 48 && h.x <= W - 48 && h.y >= 48 && h.y <= H - 48, `${h.x},${h.y}`);
+  }
+});
+test('떠 있으면 장애물이 발밑으로 지나가고, 내려앉는 자리의 장애물은 부서져 끼지 않는다', () => {
+  const s = ride(5), p = s.player; while (s.air < 1) go(s, 1); const at = () => { s.blocks = [{ kind: 'desk', x: p.x, y: p.y, w: 54, h: 32, hp: 99, maxhp: 99, vx: 0, flash: 0, id: 1 }]; };
+  at(); const { x, y } = p; go(s, 1); assert.ok(Math.hypot(p.x - x, p.y - y) < 1e-6, '밀리지 않는다'); assert.equal(s.blocks.length, 1);
+  while (s.air > 0) { at(); go(s, 1); } assert.equal(s.blocks.length, 0, '내려앉으며 부서진다'); assert.ok(p.inv > 0);
 });
 test('들르지 않은 선생님은 어둠이 오기 전에 떠난다', () => { const s = make(5); while (!s.helper) go(s, 1); s.player.x = s.helper.x > 180 ? 20 : 340; let t = 0; while (s.helper) { s.player.x = s.helper.x > 180 ? 20 : 340; s.player.y = 620; go(s, 1); if (s.helper && s.helper.state === 'wait') assert.ok(s.helper.y > s.front() - 2); assert.ok(++t < 900); } });
 test('도움이 필요한 사람은 앞에서 나타나고, 못 도와줘도 어둠에 삼켜지지 않는다', () => {
