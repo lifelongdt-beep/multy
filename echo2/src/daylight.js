@@ -13,5 +13,6 @@ export function dayTime(dist, zones) {
 /** 노을의 해는 낮게 비껴 든다: 그림자가 길어진다 */
 const LOW = new Vector3(-17, 12.5, -7).normalize();
 export const sunAt = (day, out) => out.copy(SUN).lerp(LOW, ease((day - AFTERNOON) / (1 - AFTERNOON))).normalize();
-const AIR = { fog: [new Color('#e6dfd0'), new Color('#f2c199')], back: [new Color('#e9e2d2'), new Color('#e8b48c')] };
-export const airAt = (name, day, out) => out.copy(AIR[name][0]).lerp(AIR[name][1], ease(day));
+/** 길 너머 하늘빛 */
+const AIR = [new Color('#e9e2d2'), new Color('#e8b48c')];
+export const airAt = (day, out) => out.copy(AIR[0]).lerp(AIR[1], ease(day));

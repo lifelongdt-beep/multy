@@ -9,6 +9,7 @@ import { Follow } from './follow.js';
 import { loadEchoes, loadLook, saveEchoes, saveLook } from './store.js';
 import { Scaler } from './scaler.js';
 import { View } from './view.js';
+import { loadArt } from './art.js';
 import { createGraphics } from './graphics.js';
 import { createInput } from './input.js';
 import { createHud, $ } from './hud.js';
@@ -35,19 +36,19 @@ function start() {
     // 세로 화면은 알림 한 줄을 경기장 위에, 카드 줄을 경기장 아래에 비워 둔다 (가로 화면은 옆이 비어 있다)
     const wide = w / h >= 1.2, head = wide ? 62 : 94, foot = wide ? 16 : 86 + (parseFloat(getComputedStyle($('fps')).paddingBottom) || 0);
     const bar = options && !wide ? h - $('settings').getBoundingClientRect().top + 4 : 0;
-    const d = fitCamera(camera, w / h, Math.min(0.2, head / h), Math.max(Math.min(0.2, foot / h), Math.min(0.34, bar / h)));
-    base.p = camera.position.clone(); base.z = gazeOf(camera); view.sky = skyline(camera); gfx.resize(w, h, scaler.ratio, d);
+    fitCamera(camera, w / h, Math.min(0.2, head / h), Math.max(Math.min(0.2, foot / h), Math.min(0.34, bar / h)));
+    base.p = camera.position.clone(); base.z = gazeOf(camera); view.sky = skyline(camera); gfx.resize(w, h, scaler.ratio);
   }
   addEventListener('resize', resize); resize();
   const spot = new Vector3(), at = (x, y, h) => { const q = toWorld(x, y, h); spot.set(q.x, q.y, q.z).project(camera); return { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight }; };
 
-  let want = look.skin;
+  let want = look.skin; const art = loadArt();
   /** 스킨 바꾸기. 모형을 빚는 동안에는 시작 단추에 진행률을 보여 준다 */
   async function skin(name) {
     want = name; saveLook(storage, { skin: name, flags: gfx.flags });
     if (name !== 'real') { hud.skin(name); await gfx.setSkin(name); return; }
     hud.skin(name, 0); await new Promise((r) => setTimeout(r, 30));
-    try { await gfx.setSkin(name, (k) => { if (want === name) hud.skin(name, Math.min(0.99, k)); }); } catch (e) { console.warn('사실적 스킨을 만들지 못함:', e && e.message); want = 'toy'; }
+    try { await art; await gfx.setSkin(name, (k) => { if (want === name) hud.skin(name, Math.min(0.99, k)); }); } catch (e) { console.warn('사실적 스킨을 만들지 못함:', e && e.message); want = 'toy'; }
     if (want !== gfx.skin) await gfx.setSkin(want); hud.skin(want);
   }
 

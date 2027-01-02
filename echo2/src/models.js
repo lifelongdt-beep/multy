@@ -1,6 +1,6 @@
 /* 코드로 만든 장난감 모형들. 적은 반지름 1, 사람은 키 2.6 기준이고 모두 +z(카메라 쪽)를 바라본다.
  * 부품을 하나로 합쳐 색을 점마다 넣어 두므로 한 종류를 한 번에 그릴 수 있다. */
-import { BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIG } from './surface.js';
@@ -180,7 +180,7 @@ export const clinicSign = () => build(
 );
 
 export const ITEM = {
-  gem: () => build(part(new OctahedronGeometry(1), '#37e39b', [0, 0, 0], { s: [0.75, 1.15, 0.75], m: 'gem' })),
+  gem: () => { const cut = (r0, r1, h, y, c) => { const g = new CylinderGeometry(r0, r1, h, 6, 1, true).toNonIndexed(); g.computeVertexNormals(); return part(g, c, [0, y, 0], { m: 'gem' }); }, top = new CylinderGeometry(0.46, 0.46, 0.01, 6).toNonIndexed(); return build(cut(0.46, 0.86, 0.5, 0.45, '#5dffb8'), cut(0.86, 0.02, 1.1, -0.35, '#17b877'), part(top, '#c9ffe6', [0, 0.7, 0], { m: 'gem' })); },
   milk: () => build(part(box(0.95, 1.2, 0.95, 0.08), '#ffffff', [0, 0, 0], { m: 'card' }), part(new CylinderGeometry(0.1, 0.72, 0.5, 4), '#58b7ff', [0, 0.82, 0], { r: [0, Math.PI / 4, 0], m: 'card' }), part(box(0.99, 0.42, 0.99, 0.05), '#58b7ff', [0, -0.05, 0], { m: 'card' })),
   litter: () => build(part(cyl(0.62, 0.45, 1.3, 14), '#ffffff', [0, 0, 0], { r: [0, 0, 1.1], m: 'card' }), part(cyl(0.58, 0.52, 0.5, 14), '#ff7f6b', [0, 0, 0], { r: [0, 0, 1.1], m: 'card' }), part(cyl(0.06, 0.06, 1, 6), '#58b7ff', [-0.85, 0.5, 0], { r: [0, 0, 1.1] })),
   pot: () => build(part(cyl(0.62, 0.42, 0.85, 14), '#d9793f', [0, -0.25, 0], { r: [0, 0, 0.5], m: 'terracotta' }), part(ball(8, 6), '#4fbf67', [-0.5, 0.45, 0], { s: [0.4, 0.3, 0.3], r: [0, 0, 0.8], m: 'leaf' }), part(ball(8, 6), '#4fbf67', [0, 0.65, 0.1], { s: [0.4, 0.28, 0.3], m: 'leaf' }), part(ball(8, 6), '#ff8fb8', [-0.4, 0.95, 0], { s: 0.28 })),

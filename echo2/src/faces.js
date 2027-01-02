@@ -21,7 +21,7 @@ export function blinkOf(now, seed = 0) {
 }
 
 /** at(x, y): 얼굴 표면의 앞뒤 자리. u: 얼굴 반폭, ey: 눈높이, neck: 목 관절 자리 */
-export function face({ at, u, ey, neck, skin = '#ffd9b8', iris = '#7a4a2a', brow = '#3b2a24', lash = false, cheek = '#ff8f9c', wide = 0.4, low = 0 }) {
+export function face({ at, u, ey, neck, skin = '#ffd9b8', iris = '#7a4a2a', brow = '#3b2a24', lash = false, cheek = '#ff8f9c', wide = 0.41, low = 0, big = 1.16 }) {
   const out = [];
   /** 표면에 붙인 얇은 조각. verts: [x, y, 도드라짐, 색], tris: 번호 */
   const add = (verts, tris, m, surf, blink) => {
@@ -52,14 +52,14 @@ export function face({ at, u, ey, neck, skin = '#ffd9b8', iris = '#7a4a2a', brow
   };
 
   for (const k of [1, -1]) {
-    const X = k * wide, bright = mix(iris, '#ffd9a0', 0.45);
+    const X = k * wide, bright = mix(iris, '#ffd08a', 0.62);
     /** 뜬 눈: 위는 짙고 아래로 갈수록 밝은 큰 눈동자와 반짝임 두 개 */
     const open = (m, s = 1, pupil = 1, y = 0) => {
-      const a = 0.172 * s, b = 0.232 * s, o = { blink: y, surf: 'eye' };
+      s *= big; const a = 0.172 * s, b = 0.232 * s, o = { blink: y, surf: 'gaze' };
       disc(X, y, oval(a, b), (r, px, py) => (r > 0.9 ? INK : mix(iris, INK, 0.25 + 0.75 * (py / b + 0.35))), m, { ...o, seg: 18, rings: 3 });
-      disc(X, y - b * 0.44, oval(a * 0.6, b * 0.34), (r) => mix(bright, iris, r * r), m, { ...o, lift: 0.036, bulge: 0.012, seg: 12, rings: 1 });
+      disc(X, y - b * 0.4, oval(a * 0.68, b * 0.42), (r) => mix(bright, iris, r * r * 0.85), m, { ...o, lift: 0.036, bulge: 0.012, seg: 14, rings: 1 });
       disc(X, y + b * 0.02, oval(a * 0.46 * pupil, b * 0.48 * pupil), '#170c12', m, { ...o, lift: 0.046, bulge: 0.008, seg: 12, rings: 1 });
-      disc(X - a * 0.3, y + b * 0.4, oval(a * 0.34, b * 0.3), '#ffffff', m, { blink: y, surf: 'glint', lift: 0.056, bulge: 0.01, seg: 12, rings: 1 });
+      disc(X - a * 0.3, y + b * 0.4, oval(a * 0.38, b * 0.32), '#ffffff', m, { blink: y, surf: 'glint', lift: 0.056, bulge: 0.01, seg: 12, rings: 1 });
       disc(X + a * 0.36, y - b * 0.36, oval(a * 0.17, b * 0.13), '#ffffff', m, { blink: y, surf: 'glint', lift: 0.056, bulge: 0.008, seg: 8, rings: 1 });
       const t0 = k > 0 ? PI * 0.9 : PI * 0.1, t1 = k > 0 ? 0.08 * PI : PI * 0.92;   // 안쪽 → 바깥쪽
       line((t) => { const w = t0 + (t1 - t0) * t, flick = lash ? Math.max(0, t - 0.72) * 0.24 : 0; return [X + a * 1.06 * cos(w) + k * flick, y + b * 1.05 * sin(w) + flick * 0.7]; }, lash ? 0.074 : 0.06, INK, m, { blink: y, lift: 0.03, taper: 0.7 });

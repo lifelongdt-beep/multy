@@ -51,7 +51,7 @@ export class Birds {
     for (const b of up) {
       let sx = 0, sz = 0, sh = 0, ax = 0, az = 0, cx = 0, cz = 0, ch = 0, n = 0;
       for (const o of up) if (o !== b) { const dx = b.x - o.x, dz = b.z - o.z, dh = b.h - o.h, d = Math.hypot(dx, dz, dh) || 0.01; n++; ax += o.vx; az += o.vz; cx += o.x; cz += o.z; ch += o.h; if (d < NEAR * 1.5) { const k = (NEAR * 1.5 - d) / d; sx += dx * k; sz += dz * k; sh += dh * k; } }
-      const age = f.t - b.wait, high = b.h > CLEAR + 0.6, goX = high ? -f.side * 0.1 : f.side * 0.012, goZ = 0.05 + 0.02 * Math.sin(b.k), goH = b.h < 9 ? 0.13 : 0.03;   // 먼저 길 밖에서 솟구치고, 높아지면 길을 가로지른다
+      const age = f.t - b.wait, high = b.h > CLEAR + 0.6, goX = f.side * (high ? 0.022 : 0.012), goZ = 0.1 + Math.max(0, age) * 0.0012 + 0.02 * Math.sin(b.k), goH = b.h < 9 ? 0.13 : 0.03;   // 길 밖에서 솟구쳐, 나보다 앞서 길을 따라 날아간다
       b.vx += ((goX - b.vx) * 0.05 + sx * 0.012) * dt; b.vz += ((goZ - b.vz) * 0.05 + sz * 0.012) * dt; b.vh += ((goH - b.vh) * (age < 12 ? 0.2 : 0.06) + sh * 0.01) * dt;
       if (n && high) { b.vx += ((ax / n - b.vx) * 0.04 + (cx / n - b.x) * 0.0009) * dt; b.vz += ((az / n - b.vz) * 0.04 + (cz / n - b.z) * 0.0009) * dt; b.vh += (ch / n - b.h) * 0.0012 * dt; }
       b.x += b.vx * dt; b.z += b.vz * dt; b.h = Math.max(0.05, b.h + b.vh * dt);

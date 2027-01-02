@@ -177,7 +177,7 @@ async function optionSizes() {
       assert.ok(l >= 0 && t >= 0 && rr <= w && bt <= h && (rr - l) * (bt - t) < w * h * 0.28, JSON.stringify(r.box));
       for (const q of r.field) assert.ok(!(q.x > l + 8 && q.x < rr - 8 && q.y > t + 2 && q.y < bt), `옵션이 경기장을 가림 ${JSON.stringify(r)}`);
       assert.ok(await p.evaluate(() => { const b = document.querySelector('#settings').getBoundingClientRect(); const ok = [...document.querySelectorAll('#settings button')].every((x) => { x.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const q = x.getBoundingClientRect(); return q.left >= b.left && q.right <= b.right && x.scrollWidth <= x.clientWidth; }); document.querySelector('#effects').scrollLeft = 0; return ok; }), '옆으로 밀어도 보이지 않는 단추가 있음');
-      assert.equal(r.chips.length, 17); assert.ok(await p.isDisabled('[data-fx="fur"]'), '장난감 그림에는 털이 없다'); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
+      assert.equal(r.chips.length, 14); for (const [cw, ch, text] of r.chips) assert.ok(cw >= 44 && ch >= 44 && text <= cw, `단추 ${cw}×${ch}, 글자 ${text}`);
     };
     await p.click('#gear'); await p.waitForFunction(() => Object.values(__echo2.view.enemy).filter((e) => e.mesh.count).length >= 4);   // 시작 화면에서도 적이 함께 보인다
     await check(); await p.click('#closeset'); assert.ok(await p.isVisible('#play')); assert.equal(await before(), home); await p.waitForFunction(() => Object.values(__echo2.view.enemy).every((e) => !e.mesh.count));

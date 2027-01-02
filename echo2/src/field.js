@@ -4,7 +4,6 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Instan
 import EchoSim from '../../src/sim.js';
 import { SPAN } from './chase.js';
 import { S } from './coords.js';
-import { NO_MIRROR } from './mirror.js';
 import { tag } from './sculpt.js';
 import { BEGIN_LIGHT, cell, fbm, noise, shared, SUN_GLSL, surfaceMaterial } from './surface.js';
 
@@ -15,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { 
 
 /* ---------- 바닥 그림: 흙길 가장자리로 잔풀이 번지고, 꽃잎과 잔돌이 흩어져 있다 ---------- */
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-const SOIL = [rgb('#8c8a84'), rgb('#a29c8e'), rgb('#787a7c')], TURF = [rgb('#557f45'), rgb('#8fae58'), rgb('#40683c')], PETAL = ['#fff4ea', '#ffc9d8', '#ffe7a0'].map(rgb), STONE = rgb('#c9c2c0');
+const SOIL = [rgb('#85746a'), rgb('#9c8a78'), rgb('#685d5c')], TURF = [rgb('#4a7d42'), rgb('#86ad52'), rgb('#33613a')], PETAL = ['#fff4ea', '#ffc9d8', '#ffe7a0'].map(rgb), STONE = rgb('#c9c2c0');
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** x(가로, 경기장 가운데가 0)에서 풀이 덮은 정도. 경기장 안쪽은 흙길이다 */
 const green = (x, u, v) => { const d = Math.abs(x) + (fbm(u, v, 9, 9, 201, 4) - 0.5) * 3.6, tuft = smooth(0.52, 0.8, fbm(u, v, 12, 12, 205, 3)) * smooth(1.5, 7, Math.abs(x)); return clamp(smooth(6.3, 9.2, d) + tuft * 0.55, 0, 1); };
@@ -29,7 +28,7 @@ export function paintPath(N = 512) {
       const blade = 0.6 * noise(u, v, 140, 40, 231) + 0.4 * noise(u, v, 70, 24, 232), t = mix3(mix3(TURF[2], TURF[0], clamp(blade * 1.6, 0, 1)), TURF[1], smooth(0.55, 0.95, blade) * 0.8 + 0.2 * big); c = mix3(c, t, smooth(0.3, 0.85, g * 0.85 + (blade - 0.5) * 0.9 + 0.12));   // 풀잎 하나하나가 흙 위로 삐져나온다
     }
     const [pd, pid] = cell(u, v, 62, 241); if (pid > 0.965 && pd < 0.3 && Math.abs(x) > 6) c = mix3(c, PETAL[Math.floor(pid * 997) % 3], 0.8);
-    data[i] = clamp(c[0], 0, 255); data[i + 1] = clamp(c[1], 0, 255); data[i + 2] = clamp(c[2], 0, 255); data[i + 3] = 255;
+    data[i] = clamp(c[0], 0, 255); data[i + 1] = clamp(c[1], 0, 255); data[i + 2] = clamp(c[2], 0, 255); data[i + 3] = 255 * clamp(smooth(5.6, 9.8, Math.abs(x) + (fbm(u, v, 9, 9, 201, 4) - 0.5) * 3.6) + smooth(0.56, 0.84, fbm(u, v, 12, 12, 205, 3)) * smooth(2.5, 7.5, Math.abs(x)) * 0.5, 0, 1);   // 투명도 칸에는 풀이 덮은 정도를 적어 둔다(바닥 그림을 섞을 때 쓴다)
   }
   const t = new DataTexture(data, N, N, RGBAFormat); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
@@ -145,14 +144,14 @@ function swayMaterial(flower) {
 /** 조각마다 풀·꽃을 나눠 쓰고, 바람과 자취를 관리한다 */
 export class Field {
   constructor() {
-    this.path = pathGeometry(); this.floor = surfaceMaterial({ rim: 0, rig: false, roughness: 0.95, map: paintPath() });
+    this.path = pathGeometry(); this.floor = surfaceMaterial({ rim: 0, rig: false, roughness: 0.95, map: paintPath(), ground: true });
     this.blade = swayMaterial(false); this.bloom = swayMaterial(true); this.on = true; this.wide = false; this.light = false; this.trail = [];
     this.geos = { near: bladeGeometry(plantGrass(HW, NEAR, 15, 11), NEAR), far: bladeGeometry(plantGrass(NEAR, FAR, 8, 12), FAR), bloom: flowerGeometry(plantFlowers(HW, NEAR, 9, 13), NEAR), farBloom: flowerGeometry(plantFlowers(NEAR, FAR, 6, 14), FAR) }; this.live = [];
   }
   get materials() { return { floor: this.floor, blade: this.blade, bloom: this.bloom }; }
   /** 조각 하나에 심을 풀과 꽃 */
   tile() {
-    return ['near', 'bloom', 'far', 'farBloom'].map((k) => { const m = new Mesh(this.geos[k], /loom/.test(k) ? this.bloom : this.blade); m.receiveShadow = true; m.layers.set(NO_MIRROR); m.userData.field = k; this.live.push(m); return m; });
+    return ['near', 'bloom', 'far', 'farBloom'].map((k) => { const m = new Mesh(this.geos[k], /loom/.test(k) ? this.bloom : this.blade); m.receiveShadow = true; m.userData.field = k; this.live.push(m); return m; });
   }
   /** 이 조각의 풀을 지금 그려야 하나 */
   shows(mesh) { const k = mesh.userData.field; return !k || (k === 'wide' ? this.wide : this.on && (this.wide || !/^far/.test(k))); }

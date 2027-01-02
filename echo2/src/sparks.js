@@ -1,7 +1,6 @@
 /* 빛 조각: 총알 꼬리, 튀는 불꽃, 빛기둥. 모두 한 번에 그린다 (Impact 스위치) */
 import { Color, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 import { S, toWorld } from './coords.js';
-import { NO_MIRROR } from './mirror.js';
 
 const C = new Color();
 const vertexShader = `
@@ -26,7 +25,7 @@ export class Sparks {
     const quad = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
     const attr = (name, n) => { const a = new InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(DynamicDrawUsage); g.setAttribute(name, a); return a; };
     this.pos = attr('aPos', 3); this.axis = attr('aAxis', 4); this.glow = attr('aGlow', 4); this.cap = cap; this.geo = g; this.on = true;
-    this.mesh = new Mesh(g, new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.layers.set(NO_MIRROR); parent.add(this.mesh);
+    this.mesh = new Mesh(g, new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; parent.add(this.mesh);
     this.begin(); this.clear();
   }
   clear() { this.live = []; }

@@ -40,8 +40,6 @@ const LAYERS = {
   metal: (u, v) => [0.6 * noise(u, v, 4, 128, 71) + 0.4 * fbm(u, v, 8, 8, 72), Math.pow(fbm(u, v, 6, 6, 73), 2)],
   cotton: (u, v) => [fbm(u, v, 7, 7, 81, 5), fbm(u, v, 4, 4, 82)],
   plaster: (u, v) => [fbm(u, v, 18, 18, 91, 4), fbm(u, v, 3, 3, 92)],
-  /** 털: 높이 = 그 자리 털의 길이(가운데가 길다) */
-  fur: (u, v) => { const [d, id] = cell(u, v, 42, 101); return [Math.max(0, 1 - d * 1.55) * (0.45 + 0.55 * id), 0.6 * id + 0.4 * fbm(u, v, 5, 5, 104)]; },
   wrinkle: (u, v) => { const w = fbm(u, v, 4, 4, 111), [d] = cell(u + w * 0.05, v, 16, 112); return [Math.pow(Math.min(1, d * 1.5), 0.6), w]; },
 };
 const LAYER_ID = Object.fromEntries(Object.keys(LAYERS).map((k, i) => [k, i]));
@@ -59,20 +57,20 @@ function detailTexture() {
 }
 
 /** 재질표: [거칠기, 금속, 보풀, 살결 투과,  결, 결 크기(1칸에 몇 번 반복), 결 깊이, 색 얼룩] */
-const S = (r, m, f, s, layer = 'plaster', scale = 0.5, bump = 0, vary = 0) => ({ surf: [r, m, f, s], tex: [LAYER_ID[layer], scale, bump, vary] });
+const S = (r, m, f, s, layer = 'plaster', scale = 0.5, bump = 0, vary = 0, pic = 0) => ({ surf: [r, m, f, s], tex: [LAYER_ID[layer] + 16 * pic, scale, bump, vary] });   // pic: 바닥 그림 번호(art.js의 순서, 1부터)
 export const SURF = {
-  plain: S(0.55, 0, 0, 0), eye: S(0.06, 0, 0, 0), glint: S(0.1, 0, 0, 0),
+  plain: S(0.55, 0, 0, 0), eye: S(0.06, 0, 0, 0), gaze: S(0.4, 0, 0, 0), glint: S(0.1, 0, 0, 0),
   skin: S(0.5, 0, 0.12, 0.75, 'skin', 1.3, 0.1, 0.16), lips: S(0.35, 0, 0, 0.5),
-  hair: S(0.38, 0, 0.35, 0.1, 'strand', 0.9, 0.9, 0.55),
-  knit: S(0.9, 0, 0.55, 0.05, 'knit', 0.95, 0.9, 0.22), cotton: S(0.88, 0, 0.4, 0.1, 'denim', 0.8, 0.35, 0.18), denim: S(0.85, 0, 0.3, 0, 'denim', 0.85, 0.7, 0.45),
+  hair: S(0.44, 0, 0.3, 0.25, 'strand', 0.7, 0.22, 0.16),
+  knit: S(0.88, 0, 0.5, 0.05, 'knit', 0.95, 0.5, 0.14), cotton: S(0.88, 0, 0.4, 0.1, 'denim', 0.8, 0.35, 0.18), denim: S(0.82, 0, 0.3, 0, 'denim', 0.85, 0.3, 0.2),
   nylon: S(0.48, 0, 0.2, 0, 'denim', 1.6, 0.35, 0.15), leather: S(0.42, 0, 0.05, 0, 'leather', 1.1, 0.5, 0.25), rubber: S(0.6, 0, 0, 0, 'leather', 1.6, 0.25, 0.15),
   slime: S(0.12, 0, 0, 0.9, 'cotton', 0.4, 0.1, 0.18), wet: S(0.22, 0, 0, 0.7, 'wrinkle', 0.9, 0.8, 0.35), clay: S(0.42, 0, 0.1, 0.55, 'skin', 0.75, 0.25, 0.2),
-  shell: S(0.24, 0, 0, 0.15, 'strand', 0.55, 0.35, 0.7), fluff: S(0.95, 0, 0.9, 0.8, 'cotton', 0.6, 1.0, 0.2), fur: S(0.9, 0, 0.7, 0.15, 'strand', 1.3, 0.9, 0.6),
-  storm: S(0.6, 0, 0.45, 0.6, 'cotton', 0.5, 0.9, 0.45), bark: S(0.92, 0, 0, 0, 'wood', 0.55, 1.6, 0.8), wood: S(0.55, 0, 0, 0, 'wood', 0.3, 0.45, 0.5), floor: S(0.62, 0, 0, 0, 'wood', 0.13, 0.08, 0.1),
+  shell: S(0.16, 0, 0, 0.35), fluff: S(0.95, 0, 0.9, 0.8, 'cotton', 0.6, 0.35, 0.1), fur: S(0.85, 0, 0.7, 0.15, 'strand', 0.9, 0.7, 0.45),
+  storm: S(0.5, 0, 0.35, 0.7, 'cotton', 0.5, 0.35, 0.3), bark: S(0.92, 0, 0, 0, 'wood', 0.55, 1.6, 0.8), wood: S(0.55, 0, 0, 0, 'wood', 0.3, 0.45, 0.5), floor: S(0.36, 0, 0, 0, 'wood', 0.17, 0.16, 0.5, 1),
   enamel: S(0.2, 0.05, 0, 0, 'metal', 0.4, 0.04, 0.12), brass: S(0.24, 1, 0, 0, 'metal', 0.6, 0.12, 0.4), steel: S(0.34, 0.9, 0, 0, 'metal', 0.6, 0.15, 0.4), painted: S(0.45, 0.15, 0, 0, 'metal', 0.25, 0.08, 0.3),
-  paper: S(0.9, 0, 0.1, 0.35, 'paper', 0.8, 0.3, 0.16), card: S(0.6, 0, 0, 0.1, 'paper', 0.6, 0.15, 0.14), glass: S(0.05, 0, 0, 0.2), gem: S(0.1, 0, 0, 0.9),
-  field: S(0.95, 0, 0, 0, 'plaster', 5 / 24, 0.3, 0.3),
-  wall: S(0.95, 0, 0, 0, 'plaster', 0.14, 0.35, 0.1), board: S(0.8, 0, 0, 0, 'cotton', 0.1, 0.15, 0.55), leaf: S(0.5, 0, 0.1, 0.6, 'wrinkle', 0.9, 0.9, 0.45), terracotta: S(0.85, 0, 0, 0, 'plaster', 0.5, 0.5, 0.35),
+  paper: S(0.9, 0, 0.1, 0.35, 'paper', 0.8, 0.3, 0.16), card: S(0.6, 0, 0, 0.1, 'paper', 0.6, 0.15, 0.14), glass: S(0.05, 0, 0, 0.2), gem: S(0.08, 0, 0, 0.9), straw: S(0.9, 0, 0.5, 0.35, 'strand', 0.7, 0.9, 0.7),
+  field: S(0.95, 0, 0, 0, 'plaster', 5 / 24, 0.3, 0.3, 4), tile: S(0.22, 0, 0, 0, 'cotton', 0.25, 0.05, 0.55, 2),
+  wall: S(0.95, 0, 0, 0, 'plaster', 0.14, 0.35, 0.1), board: S(0.8, 0, 0, 0, 'cotton', 0.1, 0.15, 0.55), leaf: S(0.5, 0, 0.1, 0.7, 'wrinkle', 0.9, 0.5, 0.35), terracotta: S(0.85, 0, 0, 0, 'plaster', 0.5, 0.5, 0.35),
 };
 export const RIG = { none: 0, legL: 1, legR: 2, armL: 3, armR: 4, head: 5, sway: 6, flap: 7 };
 export const POSE = { none: 0, cheer: 1, limp: 2, cower: 3, hold: 4, carry: 5 };
@@ -90,8 +88,8 @@ function weather(n = 128) {
 
 /** 모든 재질이 함께 쓰는 스위치. uDusk: 0 = 한낮, 1 = 노을 */
 export const shared = {
-  uDusk: { value: 0 }, uNoise: { value: weather() },
-  uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uRoll: { value: 0 }, uYard: { value: 1e4 }, uLine: { value: 1 },
+  uDusk: { value: 0 }, uNoise: { value: weather() }, uArt: { value: new DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1) }, uArtOn: { value: 0 },
+  uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uRoll: { value: 0 }, uYard: { value: 1e4 }, uLine: { value: 1 }, uFront: { value: -1e3 },
 };
 let detail = null;
 export function useRealTextures() { detail ||= detailTexture(); shared.uDetail.value = detail; }
@@ -171,9 +169,9 @@ export const SUN_GLSL = `
   float outdoors(vec3 w) { return smoothstep(uYard - 0.2, uYard + 0.2, w.z); }
   vec3 sunColor(vec3 w, float k) {
     float dusk = uDusk * k, cloud = smoothstep(0.5, 0.64, texture2D(uNoise, vec2(w.x, w.z + uRoll) / 60.0 + vec2(0.011, 0.007) * uTime).r);
-    vec3 room = mix(vec3(0.8, 0.84, 0.93), mix(vec3(1.66, 1.42, 1.08), vec3(1.8, 1.24, 0.74), dusk), windowLight(w));
+    vec3 room = mix(vec3(0.5, 0.58, 0.8), mix(vec3(2.9, 1.95, 1.08), vec3(3.0, 1.6, 0.66), dusk), windowLight(w));
     float beam = smoothstep(0.36, 0.62, texture2D(uNoise, vec2(w.x * 0.38 - (w.z + uRoll) * 0.925, 0.0) / 15.0 + vec2(0.0, (w.x * 0.925 + w.z * 0.38) / 70.0)).g);   // 낮은 해가 나무 사이로 비껴 들어 생긴 긴 빛줄기
-    vec3 field = mix(vec3(1.2, 1.11, 1.0), mix(vec3(0.86, 0.68, 0.64), vec3(2.25, 1.27, 0.52), beam), dusk) * mix(vec3(1.0), vec3(0.42, 0.44, 0.6), cloud * dusk);
+    vec3 field = mix(vec3(1.2, 1.11, 1.0), mix(vec3(0.62, 0.5, 0.56), vec3(2.45, 1.3, 0.5), beam), dusk) * mix(vec3(1.0), vec3(0.5, 0.5, 0.68), cloud * dusk);
     return mix(room, field, outdoors(w));
   }
   vec3 skyColor(vec3 w, float k) { return mix(vec3(1.0), vec3(0.92, 0.9, 1.06), uDusk * k * outdoors(w)); }`;   // 노을의 그늘은 보랏빛으로 서늘하다
@@ -181,20 +179,18 @@ export const SUN_GLSL = `
 export const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');
 if (!BEGIN_LIGHT.includes('sunAmount')) throw new Error('three.js 조명 코드가 바뀌어 햇살을 넣지 못했어요');
 
-/** 조각·교실 공용 재질. rig: 관절 사용, shell: 털 겹(0~1) */
-export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, shell = null, ...opts } = {}) {
+/** 조각·교실 공용 재질. rig: 관절 사용, ground: 들판 바닥 */
+export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, ground = false, ...opts } = {}) {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, ...opts });
-  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) }, uShell: { value: shell || 0 } };
+  const own = { uRim: { value: rim }, uRimColor: { value: new Color(rimColor) } };
   m.userData.own = own;
-  if (shell !== null) m.alphaToCoverage = true;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, own);
     sh.vertexShader = `${rig ? RIG_GLSL : 'attribute vec4 aRig;'}
-      attribute vec4 aSurf; attribute vec4 aTex; uniform float uShell;
+      attribute vec4 aSurf; attribute vec4 aTex;
       varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vec3 posed = position; vRest = position; vRestN = normal; vSurf = aSurf; vTex = aTex; vOcc = aRig.w;
-        ${shell !== null ? 'posed += normal * uShell * 0.17; posed.y -= uShell * uShell * 0.05;' : ''}
         ${rig ? 'pose(posed, objectNormal);' : ''}`)
       .replace('#include <begin_vertex>', 'vec3 transformed = posed;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -204,8 +200,9 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
         #endif
         vWorld = (modelMatrix * wp).xyz;`);
     sh.fragmentShader = `precision highp sampler2DArray;
-      uniform float uRim; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform float uShell; uniform sampler2DArray uDetail;
+      uniform float uRim; uniform vec3 uRimColor; uniform float uReal; uniform float uAo; uniform float uRimOn; uniform sampler2DArray uDetail; uniform sampler2DArray uArt; uniform float uArtOn;
       varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; varying vec4 vSurf; varying vec4 vTex; varying float vOcc;
+      const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
       ${SUN_GLSL}
       /* 세 방향에서 결을 입힌다. slope에는 표면의 기울기를 담는다 */
       vec2 grain(vec3 p, vec3 w, float layer, out vec3 slope) {
@@ -217,21 +214,33 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
       .replace('#include <color_fragment>', `#include <color_fragment>
         float occ = mix(1.0, vOcc, uAo);   // 창가 햇살: 드는 곳은 따뜻하고 밝게, 그 밖은 살짝 서늘하게. 캐릭터는 제 색이 남도록 약하게
         vec3 sunAmount = mix(vec3(1.0), sunColor(vWorld, ${rig ? '0.45' : '1.0'}), uSunlight * ${rig ? '0.4' : '1.0'});
-        vec2 det = vec2(0.5); vec3 triW = vec3(0.0), slope = vec3(0.0), slope2;
+        float relief = 0.0, code = floor(vTex.x + 0.5), pic = floor(code / 16.0); vec2 det = vec2(0.5); vec3 triW = vec3(0.0), slope = vec3(0.0), slope2;
         if (uReal > 0.5) {
           triW = pow(abs(normalize(vRestN)), vec3(4.0)); triW /= triW.x + triW.y + triW.z;
-          det = grain(vRest * vTex.y, triW, floor(vTex.x + 0.5), slope);
-          diffuseColor.rgb *= 1.0 + (det.g - 0.5) * 1.5 * vTex.w + (det.r - 0.5) * 0.9 * vTex.z * min(vTex.w * 2.0, 0.6);
+          det = grain(vRest * vTex.y, triW, code - pic * 16.0, slope);
+          if (uArtOn < 0.5 || pic < 0.5) diffuseColor.rgb *= 1.0 + (det.g - 0.5) * 1.5 * vTex.w + (det.r - 0.5) * 0.9 * vTex.z * min(vTex.w * 2.0, 0.6);
         }
-        ${shell !== null ? `float hairs = grain(vRest * 0.42, triW, ${LAYER_ID.fur}.0, slope2).r;
-          diffuseColor.a = smoothstep(uShell * 0.62, uShell * 0.62 + 0.1, hairs) * step(0.5, uReal); if (diffuseColor.a < 0.2) discard;
-          diffuseColor.rgb *= 0.62 + 0.55 * uShell;` : ''}
+        ${ground ? `{   // 들판: 흙 그림과 풀 그림을 길 모양(바탕 색)에 맞춰 섞는다. 되풀이되는 티가 나지 않게 돌려 놓은 그림과 번갈아 쓴다
+          vec2 q = vRest.xz / 12.0, q2 = q.yx + vec2(0.37, 0.61); float swap = smoothstep(-0.25, 0.25, sin(vRest.z * 0.2618 + vRest.x * 0.37) + 0.6 * sin(vRest.z * 0.5236 - vRest.x * 0.63 + 1.7));
+          vec3 mud = mix(texture(uArt, vec3(q, 2.0)).rgb, texture(uArt, vec3(q2, 2.0)).rgb, swap), lawn = mix(texture(uArt, vec3(q, 3.0)).rgb, texture(uArt, vec3(q2, 3.0)).rgb, swap);
+          float lm = dot(mud, LUM), lg = dot(lawn, LUM), cover = diffuseColor.a + (clamp(lg * 6.0, 0.0, 1.0) - 0.5) * 0.5, turf = smoothstep(0.42, 0.56, cover), base = dot(diffuseColor.rgb, LUM);
+          if (uReal * uArtOn > 0.5) {
+            diffuseColor.rgb = mix(mix(vec3(lm), mud, 0.62) * 1.42 * (1.0 - 0.4 * smoothstep(0.15, 0.45, cover)) * clamp(base / 0.2, 0.75, 1.2), mix(vec3(lg), lawn, 0.9) * 1.55 * clamp(base / 0.18, 0.85, 1.2), turf); relief = mix(lm * 0.35, lg * 0.5, turf);
+          }
+        }` : rig ? '' : `{   // 교실 마루(1)·복도 타일(2)·먼 풀밭(4): 위를 보는 면에만 그림을 입힌다
+          vec3 at = vec3(pic < 1.5 ? vRest.xz / vec2(18.0, 24.0) : vRest.xz / 12.0, pic - 1.0), art = texture(uArt, at).rgb; float la = dot(art, LUM), soft = dot(texture(uArt, at, 2.0).rgb, LUM), base = dot(diffuseColor.rgb, LUM);
+          if (uReal * uArtOn > 0.5 && pic > 0.5 && vRestN.y > 0.5) {
+            if (pic < 1.5) { diffuseColor.rgb = mix(vec3(la), art, 0.8) * 3.5 * mix(1.0, base / 0.135, 0.4); relief = soft * 0.5; det = vec2(0.5); slope *= 0.15; }
+            else if (pic < 2.5) { diffuseColor.rgb = mix(vec3(la), art, 0.85) * 1.6 * mix(1.0, base / 0.19, 0.6); relief = soft * 0.25; det = vec2(0.5); slope *= 0.2; }
+            else { diffuseColor.rgb = mix(vec3(la), art, 0.9) * 1.55 * clamp(base / 0.15, 0.6, 1.4); relief = soft * 0.5; }
+          }
+        }`}
         diffuseColor.rgb *= mix(1.0, occ, 0.55);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = uReal > 0.5 ? clamp(vSurf.x + (0.5 - det.r) * 0.3 * min(1.0, vTex.z + vTex.w), 0.05, 1.0) : roughness;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uReal > 0.5 ? vSurf.y : 0.0;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (uReal > 0.5 && vTex.z > 0.0) {
-          vec3 G = slope * vTex.z * 1.6; vec2 dH = vec2(dot(G, dFdx(vRest)), dot(G, dFdy(vRest)));
+          vec3 G = slope * vTex.z * 1.6; vec2 dH = vec2(dot(G, dFdx(vRest)) + dFdx(relief), dot(G, dFdy(vRest)) + dFdy(relief));
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dd = dot(sx, r1);
           vec3 g = sign(dd) * (dH.x * r1 + dH.y * r2); normal = normalize(max(abs(dd), 1e-9) * normal - g);
         }`)
@@ -250,7 +259,7 @@ export function surfaceMaterial({ rim = 0.35, rimColor = '#fff2d9', rig = true, 
         #endif
         reflectedLight.indirectDiffuse += uRimColor * uRim * uRimOn * pow(1.0 - ndv, 3.0) * (0.45 + 0.55 * saturate(normal.y + 0.4));`);
   };
-  m.customProgramCacheKey = () => `surface-${rig}-${shell !== null}`;
+  m.customProgramCacheKey = () => `surface-${rig}-${!!ground}`;
   return m;
 }
 
@@ -267,12 +276,12 @@ export function shadowMaterial() {
 
 /** 윤곽선: 살짝 부풀린 뒷면. width는 화면 기준 두께. 조금 뒤로 물려서 얼굴 안쪽 굴곡에는 선이 생기지 않는다 */
 export function outlineMaterial(color, width, opts = {}) {
-  const m = new MeshBasicMaterial({ color, side: BackSide, toneMapped: false, fog: false, ...opts });
+  const m = new MeshBasicMaterial({ color, side: BackSide, toneMapped: false, vertexColors: true, ...opts });
   m.userData.width = { value: width };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = shared.uTime; sh.uniforms.uWidth = m.userData.width; sh.uniforms.uReal = shared.uReal;
     sh.vertexShader = RIG_GLSL + '\nuniform float uWidth; uniform float uReal; attribute vec4 aSurf;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.11 * uReal * step(0.65, aSurf.z), lineN = normal; pose(transformed, lineN);')
+      .replace('#include <begin_vertex>', 'vec3 transformed = position, lineN = normal; pose(transformed, lineN);')
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
           lineN = mat3(instanceMatrix) * lineN;
@@ -281,6 +290,7 @@ export function outlineMaterial(color, width, opts = {}) {
         mvPosition.xyz += vec3(lineN.xy, lineN.z * 0.3) * uWidth * -mvPosition.z * 0.001;
         mvPosition.xyz *= 1.0 - (0.38 + uWidth * 0.04) / mvPosition.z;
         gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vColor.rgb * 0.2, diffuseColor.rgb, 0.5);');   // 부품마다 제 색을 어둡게 한 선
   };
   m.customProgramCacheKey = () => 'surface-line';
   return m;

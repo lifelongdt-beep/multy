@@ -12,7 +12,7 @@ const ownSoundKey = { name: 'own-sound-key', setup(b) {
   });
 } };
 
-const r = await build({ entryPoints: [at('src/main.js')], bundle: true, minify: true, write: false, format: 'iife', target: 'es2021', charset: 'utf8', legalComments: 'eof', plugins: [ownSoundKey] });
+const r = await build({ entryPoints: [at('src/main.js')], bundle: true, minify: true, write: false, format: 'iife', target: 'es2021', charset: 'utf8', loader: { '.webp': 'dataurl' }, legalComments: 'eof', plugins: [ownSoundKey] });
 if (r.warnings.length) throw new Error('묶는 중에 경고가 있어요: ' + r.warnings.map((w) => w.text).join(', '));   // 같은 이름의 기능이 두 번 있으면 앞의 것이 조용히 사라진다
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 fs.mkdirSync(at('dist'), { recursive: true });

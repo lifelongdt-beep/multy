@@ -21,7 +21,7 @@ import { TEACHER } from './rules.js';
 import { Sparks } from './sparks.js';
 
 const { W, H, TICK, TUNING } = EchoSim;
-const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.7, 0.85, 0.85), tint = new Color();
+const WHITE = new Color(1, 1, 1), FLASH = new Color(1.9, 1.9, 1.9), CALM = new Color(1.25, 0.85, 1.05), HURT = new Color(1.55, 1.3, 1.3), tint = new Color();
 const BULLET = ['#ffd84d', '#ff9f43', '#ff6f91', '#c77dff', '#5ec8ff', '#3ddc97'].map((c) => new Color(c)), CRIT = new Color('#fff3a0'), ECHO = new Color('#8fe3ff');
 const PERSON_S = { toy: 66 / 2.84 * S, real: 76 / 2.53 * S };   // 사람 키를 게임 좌표로 (표정이 보이게 조금 크게)
 const LEG = { toy: 16, real: LEG_LENGTH * 76 / 2.53 };          // 다리 길이 (게임 좌표)
@@ -54,7 +54,7 @@ export class View {
       echo: surfaceMaterial(faint), echoMask: surfaceMaterial({ ...faint, colorWrite: false }),
       shiny: surfaceMaterial({ rim: 0.5, roughness: 0.25, emissive: '#1fd68c', emissiveIntensity: 0.16 }),
     };
-    const m = this.materials, glow = (order) => new MeshBasicMaterial({ vertexColors: false, toneMapped: false, fog: false, depthTest: order < 9 }), lit = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
+    const m = this.materials, glow = (order) => new MeshBasicMaterial({ vertexColors: false, toneMapped: false, depthTest: order < 9 }), lit = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.room = new Track(m.room); scene.add(this.room.group); this.wave = new Wave(scene);
     this.pools = [];
     const pool = this._pool = (geo, mat, cap, o) => { const p = new Pool(scene, geo, mat, cap, o); this.pools.push(p); return p; };
@@ -196,9 +196,10 @@ export class View {
   /** 추격전: 밀려오는 어둠과 거대한 보스, 길을 막는 장애물 */
   _chase(sim, now, run) {
     const c = sim.chaser; if (!c || (!run && this.shrink <= 0)) { this.wave.sync(null); if (!c) return; }
+    shared.uFront.value = -1e3;
     if (run || this.shrink > 0) {
       const F = run ? sim.front() : c.y - (1 - this.shrink / SHRINK) * 260, warn = run && c.state === 'warn' ? clamp(c.t / CHASE.warn, 0, 1) : -1, close = clamp(1 - (sim.player.y - F) / 150, 0, 1); this.near = run ? close : 0;
-      this.wave.sync(F, now, { zones: sim.zones, dist: this.dist, warn, long: CHASE.lunge, rage: run ? Math.max(close * 0.8, warn >= 0 || c.state === 'lunge' ? 1 : 0) : 0 });
+      shared.uFront.value = F * S - H * S / 2; this.wave.sync(F, now, { zones: sim.zones, dist: this.dist, warn, long: CHASE.lunge, rage: run ? Math.max(close * 0.8, warn >= 0 || c.state === 'lunge' ? 1 : 0) : 0 });
       if (run && F > -60) {
         const jump = c.state === 'lunge' ? 1 : 0, beat = now / (warn >= 0 ? 90 : 210), s = GIANT * (1 + 0.05 * Math.max(0, warn)) * (1 + 0.1 * jump), q = Math.sin(beat) * 0.05, shiver = warn >= 0 ? Math.sin(now / 20) * 0.05 : 0;
         this.enemy.giant.add(toWorld(c.x, F - 46 + 10 * jump, 4 + Math.abs(Math.sin(beat / 2)) * 9), [s * S * (1 + q), s * S * (1 - q), s * S * (1 + q)], clamp(Math.atan2(sim.player.x - c.x, 300) * 1.4, -0.5, 0.5), -0.3 + 0.16 * jump, shiver + Math.sin(beat / 2) * 0.04, warn >= 0 ? tint.set('#ffb0b0') : WHITE, [now / 300, 0, 0, 0]);
@@ -228,7 +229,7 @@ export class View {
     for (const k of ['cheer', 'ouch', 'treat']) this[k] = Math.max(0, this[k] - dt);
     const mine = stage ? show(now) : heroFace(sim, this, this.hero.still, now), big = stage ? 2.1 : 1, wave = happy || (stage && mine === 'happy');
     const air = stage ? 0 : sim.air || 0, fly = air * air * (3 - 2 * air), study = !stage && sim.helperShield(), blink = !air && p.inv > 0 && Math.floor(p.inv / 5) % 2;
-    this.lift = 46 * fly; const bank = clamp((p.x - (this.lastX ?? p.x)) / Math.max(0.5, dt), -3, 3) * -0.07; this.lastX = p.x; this.bank += (bank - this.bank) * Math.min(1, 0.15 * dt);
+    this.lift = 50 * fly; const bank = clamp((p.x - (this.lastX ?? p.x)) / Math.max(0.5, dt), -3, 3) * -0.07; this.lastX = p.x; this.bank += (bank - this.bank) * Math.min(1, 0.15 * dt);
     const ride = fly > 0 ? this._ride(p.x, p.y, this.bank, fly, 0, now, run) : 0;
     this._person(this.person.kid, p.x, p.y, fly > 0 ? { ...me, amp: me.amp * (1 - fly), h: me.h * (1 - fly), tilt: me.tilt * (1 - fly) + this.bank } : me, { yaw: run ? me.yaw * 0.75 : this.shrink > 0 ? this._turned(me.yaw, sim.chaser.x - p.x, sim.chaser.y - p.y) : me.yaw, pose: wave ? POSE.cheer : study ? POSE.hold : POSE.none, h: ride + (wave ? Math.abs(Math.sin(now / 130)) * 7 * big : 0), color: blink ? HURT : WHITE, size: big, face: this._face('me', mine) });
     if (study && !wave) {   // 공부 시간: 책을 펼쳐 들고, 글자가 책에서 떠오른다
@@ -259,7 +260,7 @@ export class View {
       if (!boss && e.age > life - fade) s *= Math.max(0.35, (life - e.age) / fade);
       const beat = now / (boss ? 420 : 130) + m.k, hop = boss ? 5 + Math.sin(beat) * 4 : e.type === 'hw' || e.type === 'group' ? 0 : e.type === 'late' ? Math.abs(Math.cos(m.leg)) * 1.5 : e.type === 'alarm' ? 6 + Math.sin(beat / 2) * 3 : e.calm > 0 ? 0 : Math.abs(Math.sin(beat)) * 4;
       const squash = boss || e.type === 'hw' ? Math.sin(beat / (boss ? 1 : 1.5)) * 0.06 : 0, shiver = e.warn ? Math.sin(now / 18) * 0.12 : 0;
-      this.enemy[e.type in this.enemy ? e.type : 'test'].add(toWorld(e.x, e.y, hop), [s * S * (1 + squash), s * S * (1 - squash), s * S * (1 + squash)], e.type === 'hw' ? toPlayer(e.x, e.y) * 0.45 : clamp(toPlayer(e.x, e.y) * 0.4, -0.65, 0.65), -0.42, shiver, e.flash > 0 ? FLASH : e.calm > 0 ? CALM : WHITE, [e.type === 'late' ? m.leg : m.k, e.type === 'late' && !(e.calm > 0) ? 0.75 : 0, 0, 0]);
+      this.enemy[e.type in this.enemy ? e.type : 'test'].add(toWorld(e.x, e.y, hop), [s * S * (1 + squash), s * S * (1 - squash), s * S * (1 + squash)], e.type === 'hw' ? clamp(toPlayer(e.x, e.y) * 0.45, -0.85, 0.85) : clamp(toPlayer(e.x, e.y) * 0.4, -0.65, 0.65), -0.42, shiver, e.flash > 0 ? FLASH : e.calm > 0 ? CALM : WHITE, [e.type === 'late' ? m.leg : m.k, e.type === 'late' && !(e.calm > 0) ? 0.75 : 0, 0, 0]);
       this.contact.blob(e.x, e.y, s * 1.2, '#14100f', 0.62);
       if (out < 10) fl.ring(e.x, e.y, s + 2, boss ? 3.5 : 2, '#ff4d62', boss ? 0.9 : 0.75);
       if (e.warn) this.danger.ring(e.x, e.y, e.r + 12, 3, '#ff3b4e', 0.95);
@@ -309,7 +310,7 @@ export class View {
     }
 
     // 구슬·회복 아이템·공격
-    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else add('gem', g.x, g.y, 7 + bob, 5.6 + Math.min(3, g.v * 0.5), now / 500 + g.y); }
+    for (const g of sim.gems) { const bob = Math.sin(now / 260 + g.x) * 2; if (g.kind === 'milk') { add('milk', g.x, g.y, 11 + bob, 8, now / 700); fl.ring(g.x, g.y, 14, 2, '#ffffff', 0.7); } else { const s = 5.8 + Math.min(3, g.v * 0.5), w = (now / 620 + g.x * 0.37 + g.y * 0.011) % 3; add('gem', g.x, g.y, 9 + bob, s, now / 700 + g.x); this.sparks.add(g.x, g.y, 9 + bob, s * 2.3, '#2dffa6', 0.5); if (w < 0.5) { const k = Math.sin(w * Math.PI * 2) * s; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.sparks.add(g.x + a * k * 1.1, g.y, 13 + bob + b * k * 1.1, 1.5, '#eafff4', 1.6, -a * k, 0, -b * k); } } }
     for (const b of sim.bullets) { const e = b.owner === 'echo', c = e ? ECHO : b.crit ? CRIT : BULLET[b.tier % BULLET.length]; this.sparks.add(b.x - b.vx * 3, b.y - b.vy * 3, 15, e ? 4 : b.crit ? 8 : 6, c, e ? 0.8 : 1.8, b.vx * 3.8, b.vy * 3.8); this.bullet.add(toWorld(b.x, b.y, 15), (e ? 4 : 5.5 + (b.crit ? 2 : 0)) * S, Math.atan2(b.vx, b.vy), 0, now / 90, c); }
     for (const o of sim.orbs) { const e = o.owner === 'echo'; this.item.orb.add(toWorld(o.x, o.y, 15), (e ? 4.5 : 7) * S, -o.ang, 0, 0, e ? ECHO : WHITE); }
     const red = tint.set('#ff3d55');

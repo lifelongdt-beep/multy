@@ -7,7 +7,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 
 export function createHud({ onPick, input }) {
-  let shown = null, bannerT = 0;
+  let shown = null, bannerT = 0, bag = '';
   const bubbles = [...Array(4)].map(() => { const e = el('div', 'bubble'); e.hidden = true; $('talk').append(e); return e; });
   const show = (id, on) => { $(id).hidden = !on; };
 
@@ -49,9 +49,10 @@ export function createHud({ onPick, input }) {
       $('hp').style.transform = `scaleX(${Math.max(0, p.hp / p.maxhp)})`; $('xp').style.transform = `scaleX(${Math.min(1, p.xp / p.need)})`;
       $('hpbar').classList.toggle('low', p.hp / p.maxhp < 0.3);
       text('level', `Lv ${p.level}`); text('time', sim.tick >= sim.runTicks ? UI.overtime : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-      text('echoes', `👥 ${sim.echoes.filter((e) => e.alive && !e.down).length}/${sim.echoes.length}`);
+      text('echoes', `${sim.echoes.filter((e) => e.alive && !e.down).length}/${sim.echoes.length}`);
       text('hearts', '♥'.repeat(sim.deeds.gauge) + '♡'.repeat(Math.max(0, TUNING.deedGaugeNeed - sim.deeds.gauge)));
-      text('items', UPGRADES.filter((u) => p.stats[u.id] && !u.instant).map((u) => `${u.icon}${p.stats[u.id]}`).join(' '));
+      const mine = UPGRADES.filter((u) => p.stats[u.id] && !u.instant), key = mine.map((u) => u.id + p.stats[u.id]).join();
+      if (key !== bag) { bag = key; $('items').replaceChildren(...mine.map((u) => { const e = el('span', '', u.icon); if (p.stats[u.id] > 1) e.append(el('b', '', p.stats[u.id])); return e; })); }
       const boss = sim.enemies.find((e) => e.type === 'boss'); show('boss', !!boss);
       if (boss) { text('bossname', `${BOSS.name} ${boss.phase}/3`); $('bosshp').style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxhp)})`; }
       show('road', !!sim.run); if (sim.run) {   // 보스 · 나 · 교문
@@ -85,7 +86,6 @@ export function createHud({ onPick, input }) {
     },
     skin(name, progress = 1) {
       for (const b of document.querySelectorAll('[data-skin]')) b.setAttribute('aria-pressed', String(b.dataset.skin === name));
-      document.querySelector('[data-fx="fur"]').disabled = name !== 'real';   // 장난감 그림에는 털이 없다
       const busy = progress < 1; document.querySelector('#settings [data-skin="real"]').textContent = busy ? `${Math.round(progress * 100)}%` : SKINS.real; $('play').disabled = busy; text('play', busy ? `${UI.loading} ${Math.round(progress * 100)}%` : UI.play);
     },
     switches(gfx, onChange) {

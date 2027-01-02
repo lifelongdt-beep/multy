@@ -10,7 +10,7 @@ export const ITEMS = {
 export const SYNERGY = { focus: 'Power +30%', shotgun: 'Pierce +1', exam: 'Critical +10%', bellring: 'Shockwave +30%' };
 export const PICK = { levelup: 'LEVEL UP', helper: 'GIFT', deed: 'THANK YOU' };
 export const BOSS = { name: 'TEST ANXIETY', warn: '⚠ BOSS', run: 'RUN! 🏃', turn: 'Turn and face it! 💪' };
-export const EFFECTS = { line: ['✏️', 'Lines'], shadow: ['🌑', 'Shadow'], sunlight: ['☀️', 'Sun'], ao: ['📐', 'Corners'], material: ['🧱', 'Texture'], fur: ['🧸', 'Fur'], fog: ['🌫️', 'Fog'], bloom: ['✨', 'Glow'], tone: ['🎨', 'Tone'], impact: ['💥', 'Impact'], mirror: ['💧', 'Shine'], cinema: ['🎬', 'Cinema'], grass: ['🌾', 'Grass'], sunset: ['🌇', 'Sunset'], birds: ['🐦', 'Birds'], follow: ['🎥', 'Camera'] };
+export const EFFECTS = { line: ['✏️', 'Lines'], shadow: ['🌑', 'Shadow'], sunlight: ['☀️', 'Sun'], ao: ['📐', 'Corners'], material: ['🧱', 'Texture'], bloom: ['✨', 'Glow'], tone: ['🎨', 'Tone'], impact: ['💥', 'Impact'], cinema: ['🎬', 'Cinema'], grass: ['🌾', 'Grass'], sunset: ['🌇', 'Sunset'], birds: ['🐦', 'Birds'], follow: ['🎥', 'Camera'] };
 export const SKINS = { toy: 'Toy', real: 'Realistic' };
 /** 말풍선 */
 export const SAY = {

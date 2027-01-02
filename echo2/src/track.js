@@ -7,7 +7,6 @@ import { createAir } from './air.js';
 import { S } from './coords.js';
 import { dayTime } from './daylight.js';
 import { Field, turf } from './field.js';
-import { createMirror, NO_MIRROR } from './mirror.js';
 import { ball, box, build, cyl, part } from './models.js';
 import { shared } from './surface.js';
 
@@ -15,17 +14,23 @@ const HW = EchoSim.W * S / 2, HH = EchoSim.H * S / 2, L = SPAN * S, SIDE = HW + 
 const flat = (w, h, d) => new BoxGeometry(w, h, d), both = (f) => [-1, 1].map(f), every = (n, f) => [...Array(n).keys()].map(f);
 
 /* ---------- 바닥과 벽 ---------- */
-const TONES = { class: ['#7d909b', '#778a95', '#82959f', '#738691'], hall: ['#93a39d', '#8d9e98', '#98a8a2', '#8a9a94'] };
+const TONES = { class: ['#4f6b7d', '#466172', '#587586', '#3f5869'], hall: ['#54807c', '#4b7672', '#5d8a85', '#466e6b'] };
+/** 널마다 면의 기울기를 조금씩 다르게: 흐르면서 반짝이는 널이 달라진다 */
+const tilt = (i, g) => { const n = g.getAttribute('normal'), a = Math.sin(i * 12.9898) * 0.05, b = Math.sin(i * 78.233) * 0.05; for (let k = 0; k < n.count; k++) if (n.getY(k) > 0.9) n.setXYZ(k, a, 1, b); return g; };
 /** 나뭇결 바닥: 조각 끝에서 이어져도 티가 나지 않게 널을 엇갈려 깐다 */
+const JOINT = [2, 0, 3, 1, 2, 0, 3, 1, 3, 0, 2, 1];   // 나무 그림(art/wood.webp)에서 널이 끝나는 자리: 줄마다 3칸 단위
 function boards(tones) {
-  const out = [], w = 1.5; let n = 0;
-  for (let x = -SIDE; x < SIDE; x += w, n++) { const cut = [0, 7 + (n * 5) % 9, 16 + (n * 3) % 5, L]; for (let i = 0; i < 3; i++) out.push(part(flat(w - 0.05, 0.2, cut[i + 1] - cut[i] - 0.05), tones[(n * 5 + i * 3 + (n >> 2)) % 4], [x + w / 2, -0.1, (cut[i] + cut[i + 1]) / 2], { m: 'floor' })); }
-  return [...out, part(flat(SIDE * 2, 0.1, L), '#64757f', [0, -0.16, L / 2])];
+  const out = [], w = 1.5, long = L / 2;
+  for (let n = -11; n < 11; n++) {
+    const from = JOINT[((n % 12) + 12) % 12] * 3, cut = from ? [0, from, from + long, L] : [0, long, L];
+    for (let i = 0; i < cut.length - 1; i++) { const a = cut[i] + (i || !from ? 0.02 : 0), b = cut[i + 1] - (i < cut.length - 2 || !from ? 0.02 : 0); out.push(tilt((n + 11) * 3 + (i % 2), part(flat(w - 0.04, 0.2, b - a), tones[((n + 11) * 5 + (i % 2) * 3 + (n >> 2)) & 3], [(n + 0.5) * w, -0.1, (a + b) / 2], { m: 'floor' }))); }
+  }
+  return [...out, part(flat(33, 0.1, L), '#16222c', [0, -0.16, L / 2])];
 }
 function tiles() {   // 복도: 큰 네모 타일과 가운데를 따라가는 안내 줄
-  const out = [], w = 3; for (let i = 0; i < L / w; i++) for (let x = -12; x < 12; x += w) out.push(part(flat(w - 0.04, 0.2, w - 0.04), TONES.hall[((x + 12) / w * 3 + i * 5) % 4], [x + w / 2, -0.1, (i + 0.5) * w], { m: 'floor' }));
+  const out = [], w = 3; for (let i = 0; i < L / w; i++) for (let x = -12; x < 12; x += w) out.push(tilt(x * 7 + i * 3, part(flat(w - 0.04, 0.2, w - 0.04), TONES.hall[((x + 12) / w * 3 + i * 5) % 4], [x + w / 2, -0.1, (i + 0.5) * w], { m: 'tile' })));
   both((k) => out.push(part(flat(0.28, 0.02, L), '#d9b565', [k * (HW - 0.5), 0.005, L / 2])));
-  return [...out, part(flat(24, 0.1, L), '#6d7c77', [0, -0.16, L / 2])];
+  return [...out, part(flat(24, 0.1, L), '#6f827c', [0, -0.16, L / 2])];
 }
 /* ---------- 옆 풍경 ---------- */
 const plant = (x, z, s = 1) => [part(cyl(0.5 * s, 0.35 * s, 0.7 * s, 12), '#d9793f', [x, 0.35 * s, z], { m: 'terracotta' }), part(ball(), '#4fa85f', [x, 1.2 * s, z], { s: [0.75 * s, 0.75 * s, 0.7 * s], m: 'leaf' }), part(ball(), '#63c272', [x + 0.3 * s, 1.65 * s, z + 0.1], { s: 0.45 * s, m: 'leaf' })];
@@ -40,7 +45,7 @@ const windowOn = (k, x, z, w = 4) => [part(flat(0.12, 3.2, w), '#a9d8f2', [k * x
 const classSide = () => [every(4, (i) => both((k) => desk(k * (HW + 2.2), 2.4 + i * 6, i * 2 + (k + 1) / 2))), every(2, (i) => both((k) => plant(k * (SIDE - 1.2), 11.5 + i * 12, 1.3)))];
 const classWalls = () => both((k) => [part(flat(0.4, 9, L), '#eed9b6', [k * (SIDE + 0.2), 4.5, L / 2], { m: 'wall' }), part(flat(0.1, 1.1, L), '#9fc7b6', [k * (SIDE - 0.03), 0.55, L / 2], { m: 'painted' }), windowOn(k, SIDE - 0.02, 6, 6), windowOn(k, SIDE - 0.02, 18, 6)]);
 
-const LOCK = ['#8fc7e8', '#f5b8a0', '#b9d99a', '#f6d884'];
+const LOCK = ['#3f87ad', '#3a7b9f', '#4b95b8', '#357292'];
 /** 복도: 사물함, 교실 문, 게시판이 번갈아 붙어 있다 */
 const hallSide = () => both((k) => {
   const x = k * (HW + 0.95), out = [], turn = (w, h, d) => flat(d, h, w);   // 벽을 따라 놓는다
@@ -94,12 +99,11 @@ const COPIES = 4, BEFORE = 12;   // 화면을 덮는 조각 수, 창 위로 더 
 export class Track {
   constructor(material) {
     this.group = new Group(); this.kits = {};
-    const mesh = (geo, solid) => { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = solid; if (!solid) m.layers.set(NO_MIRROR); this.group.add(m); return m; };
-    const f = this.field = new Field(), outer = turf(), beyond = build(yardFar()), wide = (m) => { m.userData.field = 'wide'; return m; }, add = (m) => { m.receiveShadow = true; m.layers.set(NO_MIRROR); this.group.add(m); return m; };
+    const mesh = (geo, solid) => { const m = new Mesh(geo, material); m.receiveShadow = true; m.castShadow = solid; this.group.add(m); return m; };
+    const f = this.field = new Field(), outer = turf(), beyond = build(yardFar()), wide = (m) => { m.userData.field = 'wide'; return m; }, add = (m) => { m.receiveShadow = true; this.group.add(m); return m; };
     for (const [k, [base, side]] of Object.entries(KITS)) { const a = base && build(base()), b = build(side()); this.kits[k] = every(COPIES, () => (base ? [mesh(a, false), mesh(b, true)] : [add(new Mesh(f.path, f.floor)), mesh(b, true), mesh(outer, false), wide(mesh(beyond, true)), ...f.tile().map(add)])); }
     this.doors = [mesh(build(doorway()), true), mesh(build(doorway()), true)]; this.front = mesh(build(front()), false); this.pillars = mesh(build(pillars()), true); this.line = mesh(build(finishLine()), false); this.leaves = [-1, 1].map((k) => mesh(build(leaf(k)), true)); this.open = 0;
-    this.ao = new Group(); this.ao.add(shade(SIDE * 2, 5)); this.air = createAir(); this.mirror = createMirror(SIDE * 2, HH * 2 + 20, 4);
-    for (const o of [...this.air.group.children, ...this.ao.children, this.mirror]) o.layers.set(NO_MIRROR); this.group.add(this.ao, this.air.group, this.mirror);
+    this.ao = new Group(); this.ao.add(shade(SIDE * 2, 5)); this.air = createAir(); this.group.add(this.ao, this.air.group);
   }
   /** dist: 지나온 길(게임 좌표). zones: 구간 목록. gate: 교문의 창 안 y (없으면 null). clear: 이겼으면 교문이 열린다 */
   sync({ dist = 0, zones = [{ from: -1e9, kind: 'class' }], gate = null, clear = false, hero = null, front = null } = {}, now = 0, dt = 0) {
@@ -112,6 +116,6 @@ export class Track {
     for (const m of [this.pillars, this.line, ...this.leaves]) { m.visible = near; m.position.z = zg; } this.leaves.forEach((m, i) => { m.position.x = (i ? 1 : -1) * this.open * (HW - 1); });
     const yard = zones.find((q) => q.kind === 'yard'), zy = yard ? z0 + yard.from * S : 1e4;   // 이 z부터는 바깥이라 온통 햇빛이다
     if (yard) this.field.sync(hero, dist, front, dt);
-    this.day = dayTime(dist, zones); shared.uRoll.value = (dist * S) % 960; shared.uYard.value = this.mirror.material.uniforms.uYard.value = zy; this.air.tick(now, dist * S, Math.max(0, Math.min(1, (zy + HH) / (HH * 2))));
+    this.day = dayTime(dist, zones); shared.uRoll.value = (dist * S) % 960; shared.uYard.value = zy; this.air.tick(now, dist * S, Math.max(0, Math.min(1, (zy + HH) / (HH * 2))));
   }
 }

@@ -143,7 +143,7 @@ export function assemble(parts, { reach = 0.3, ground = true } = {}) {
     for (let i = 0; i < p.count; i++) {
       let o = 0, w = 0.5;
       for (const s of steps) { o += w * max(0, s - dist(p.getX(i) + n.getX(i) * s, p.getY(i) + n.getY(i) * s, p.getZ(i) + n.getZ(i) * s)) / s; w *= 0.72; }
-      r.setW(i, clamp(1 - o * 0.8, r.getX(i) === RIG.armL || r.getX(i) === RIG.armR ? 0.6 : 0.2, 1));   // 팔은 움직이므로 겨드랑이 음영을 옅게
+      r.setW(i, clamp(1 - o * (g.userData.soft || 0.8), r.getX(i) === RIG.armL || r.getX(i) === RIG.armR ? 0.6 : 0.2, 1));   // 팔은 움직이므로 겨드랑이 음영을 옅게
     }
     if (!g.index) g.setIndex([...Array(p.count).keys()]);
     g.deleteAttribute('uv'); g.userData = {};
@@ -160,11 +160,4 @@ export function chibi(g, neck, { k, wide, tall, drop }) {
     const x = n.getX(i) / wide, y = n.getY(i) / tall, z = n.getZ(i) / wide, l = sqrt(x * x + y * y + z * z) || 1; n.setXYZ(i, x / l, y / l, z / l);
   }
   return g;
-}
-/** 털이 나는 면만 골라낸 모형 (없으면 null) */
-export function furry(g) {
-  const s = g.getAttribute('aSurf'), x = g.index.array, out = [];
-  for (let i = 0; i < x.length; i += 3) if (s.getZ(x[i]) > 0.65 && s.getZ(x[i + 1]) > 0.65 && s.getZ(x[i + 2]) > 0.65) out.push(x[i], x[i + 1], x[i + 2]);
-  if (!out.length) return null;
-  const f = new BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(out); return f;
 }

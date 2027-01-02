@@ -1,7 +1,6 @@
 /* 바닥 표시(고리·원·진행 막대)를 한 번에 그리는 묶음. 조명과 안개의 영향을 받지 않는다 */
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial } from 'three';
 import { S, toWorld } from './coords.js';
-import { NO_MIRROR } from './mirror.js';
 
 const M = new Matrix4(), C = new Color();
 const vertexShader = `
@@ -22,9 +21,9 @@ const fragmentShader = `
       float ring = smoothstep(vShape.x - w, vShape.x, r);
       float ang = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0);
       ring *= 1.0 - step(vShape.y, ang) * 0.82;                                     // 진행률: 남은 부분은 흐리게
-      a = vColor.a * edge * max(ring, vShape.z);
+      a = vColor.a * edge * max(ring, vShape.z + 0.42 * pow(r, 5.0) * (1.0 - vShape.z));
     }
-    gl_FragColor = vec4(vColor.rgb, a);
+    gl_FragColor = vec4(vColor.rgb * (vShape.w > 0.5 && vShape.w < 1.5 ? 1.0 : 1.9), a);
     #include <colorspace_fragment>
   }`;
 
@@ -36,7 +35,7 @@ export class Decals {
     this.shape = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage);
     geo.setAttribute('aColor', this.color); geo.setAttribute('aShape', this.shape);
     this.mesh = new InstancedMesh(geo, new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: !onTop }), cap);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.count = 0; this.mesh.layers.set(NO_MIRROR); this.cap = cap; this.height = height; parent.add(this.mesh);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.count = 0; this.cap = cap; this.height = height; parent.add(this.mesh);
   }
   begin() { this.mesh.count = 0; }
   _put(x, y, rx, rz, color, alpha, a, b, c, d) {
