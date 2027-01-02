@@ -54,6 +54,9 @@ export function createHud({ onPick, input }) {
       text('items', UPGRADES.filter((u) => p.stats[u.id] && !u.instant).map((u) => `${u.icon}${p.stats[u.id]}`).join(' '));
       const boss = sim.enemies.find((e) => e.type === 'boss'); show('boss', !!boss);
       if (boss) { text('bossname', `${BOSS.name} ${boss.phase}/3`); $('bosshp').style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxhp)})`; }
+      show('road', !!sim.run); if (sim.run) {   // 보스 · 나 · 교문
+        const me = sim.tick / sim.due, gap = Math.max(0, p.y - sim.front()) / 560; $('me').style.left = `${8 + 82 * me}%`; $('foe').style.left = `${Math.max(0, 8 + 82 * me - 4 - 20 * gap)}%`; $('roadfill').style.transform = `scaleX(${me})`; $('road').setAttribute('aria-label', `${Math.round(me * 100)}%`);
+      }
       if (bannerT > 0 && (bannerT -= dt) <= 0) show('banner', false);
       cards(sim);
     },
@@ -75,7 +78,7 @@ export function createHud({ onPick, input }) {
         b.style.transform = `translate(${x - b.half}px, ${y}px) translateY(-100%)`; b.style.setProperty('--tail', `${Math.max(10, Math.min(b.half * 2 - 10, q.x - x + b.half))}px`);
       });
     },
-    clear() { shown = null; $('cards').hidden = true; document.body.classList.remove('choosing'); bannerT = 0; for (const id of ['banner', 'boss', 'mission']) show(id, false); for (const b of bubbles) b.hidden = true; },
+    clear() { shown = null; $('cards').hidden = true; document.body.classList.remove('choosing'); bannerT = 0; for (const id of ['banner', 'boss', 'mission', 'road']) show(id, false); for (const b of bubbles) b.hidden = true; },
     /** 스킨 고르기 단추 (시작 화면과 설정에 하나씩) */
     skins(onPick) {
       for (const box of document.querySelectorAll('.seg')) for (const [k, name] of Object.entries(SKINS)) { const b = el('button', '', name); b.type = 'button'; b.dataset.skin = k; b.addEventListener('click', () => onPick(k)); box.append(b); }

@@ -25,6 +25,8 @@ async function open(viewport, init) {
 const state = (p) => p.evaluate(() => __echo2.state);
 async function step(name, fn) { await fn(); console.log('ok', name); }
 
+const english = async (p) => assert.deepEqual(await p.evaluate(() => [...window.korean, ...(document.body.innerText.match(/[가-힣]+/g) || [])]), []);
+
 async function flow() {
   const p = await open({ width: 390, height: 844 });
   await step('처음 화면과 시작', async () => {
@@ -33,6 +35,11 @@ async function flow() {
     assert.equal(await p.evaluate(() => __echo2.gfx.skin), 'real');
     await p.click('#play');
     assert.equal(await state(p), 'play');
+  });
+  await step('길이 흐르고, 어둠과 장애물이 보이고, 진행 줄이 움직인다', async () => {
+    assert.ok(await p.isVisible('#road')); const at = () => p.evaluate(() => [__echo2.sim.dist, parseFloat(document.getElementById('me').style.left), __echo2.view.room.kits.class.filter(([m]) => m.visible).map(([m]) => m.position.z).join()]), a = await at();
+    await p.waitForFunction((d) => __echo2.sim.dist > d + 60, a[0]); await p.evaluate(() => { const g = __echo2, s = g.sim; while (s.tick < 600) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); } s.blocks.push({ kind: 'desk', x: 60, y: 500, w: 54, h: 32, hp: 9, maxhp: 9, vx: 0, flash: 0, id: 1 }); g.events(); });
+    await p.waitForFunction(() => __echo2.view.wave.group.visible && __echo2.view.enemy.giant.mesh.count === 1 && __echo2.view.block.desk.mesh.count > 0); const b = await at(); assert.ok(b[1] > a[1], `${a} → ${b}`); assert.notEqual(a[2], b[2]);
   });
   await step('끌면 그쪽으로 움직인다', async () => {
     const x0 = await p.evaluate(() => __echo2.sim.player.x);
@@ -94,12 +101,18 @@ async function flow() {
     assert.ok(await p.evaluate(() => Object.values(__echo2.gfx.flags).every(Boolean)));
     await p.click('#closeset'); await p.click('#resume');
   });
+  await step('화면에 한국어가 한 번도 나오지 않는다', () => english(p)); await p.context().close();
+}
+
+async function finish() {
+  const p = await open({ width: 390, height: 844 }); await p.waitForSelector('#play:not([disabled])', { timeout: 60000 }); await p.click('#play');
   await step('보스를 극복하면 연출 뒤 결과가 나온다', async () => {
     await p.evaluate(() => {
       const s = __echo2.sim;
       while (!s.bossAlive) { s.player.hp = 110; s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
     });
-    await p.waitForSelector('#boss:not([hidden])');
+    await p.waitForSelector('#boss:not([hidden])'); assert.ok(!(await p.isVisible('#road')));
+    await p.waitForFunction(() => __echo2.view.enemy.boss.mesh.count === 1 && __echo2.view.enemy.giant.mesh.count === 0);   // 돌아서면 마주 본 모습이 된다
     // 남은 시간을 빨리 보내며 보스 체력을 1로 유지 → 공격이 닿으면 극복
     await p.evaluate(() => {
       const s = __echo2.sim;
@@ -140,7 +153,7 @@ async function flow() {
     assert.equal(await state(p), 'play');
     await p.waitForTimeout(400);
   });
-  await step('화면에 한국어가 한 번도 나오지 않는다', async () => { assert.deepEqual(await p.evaluate(() => [...window.korean, ...(document.body.innerText.match(/[가-힣]+/g) || [])]), []); });
+  await step('결과 화면까지도 한국어가 나오지 않는다', () => english(p));
   await p.context().close();
 }
 
@@ -174,7 +187,7 @@ async function others() {
       const r = await p.evaluate(async () => {
         const g = __echo2, s = g.sim; s.choices = null; s._levelUp(); s.choiceT = -6000; s.drainEvents(); await new Promise((k) => setTimeout(k, 400));
         const at = (x, y) => g.at(x, y, 0), box = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
-        for (const id of ['boss', 'mission', 'banner']) document.getElementById(id).hidden = true; document.getElementById('boss').hidden = false; const info = [box('#info')]; document.getElementById('boss').hidden = true; document.getElementById('mission').hidden = false; info.push(box('#info')); document.getElementById('mission').hidden = true; document.body.classList.remove('choosing'); document.getElementById('items').textContent = '📝1 📍2 💯1'; const bag = box('#items'); document.body.classList.add('choosing');
+        for (const id of ['road', 'boss', 'mission', 'banner']) document.getElementById(id).hidden = true; document.getElementById('boss').hidden = false; const info = [box('#info')]; document.getElementById('boss').hidden = true; document.getElementById('road').hidden = false; document.getElementById('mission').hidden = false; info.push(box('#info')); document.getElementById('mission').hidden = true; document.body.classList.remove('choosing'); document.getElementById('items').textContent = '📝1 📍2 💯1'; const bag = box('#items'); document.body.classList.add('choosing');
         return { info, bag, field: [at(0, 0), at(360, 0), at(360, 640), at(0, 640)], cards: box('#cards'), each: [...document.querySelectorAll('.card')].map((c) => { const b = c.getBoundingClientRect(); return [b.width, b.height]; }) };
       });
       const [a, b, c, d] = r.field, inside = (x, y) => { const k = (y - a.y) / (d.y - a.y); return k > 0 && k < 1 && x > a.x + (d.x - a.x) * k && x < b.x + (c.x - b.x) * k; }, [x0, y0, x1, y1] = r.cards;
@@ -195,8 +208,8 @@ async function others() {
   });
 }
 
-// 나눠 돌릴 때: node test/browser.js flow | sizes | options (여러 창에서 동시에)
-const parts = { flow, sizes: others, options: optionSizes }, pick = process.argv[2];
+// 나눠 돌릴 때: node test/browser.js flow | finish | sizes | options (여러 창에서 동시에)
+const parts = { flow, finish, sizes: others, options: optionSizes }, pick = process.argv[2];
 assert.ok(!pick || parts[pick], `없는 묶음: ${pick}`);
 try { await Promise.all((pick ? [parts[pick]] : Object.values(parts)).map((f) => f())); } finally { await browser.close(); }
 // 3D를 일부러 막거나 끊었을 때 three.js가 남기는 안내는 오류로 세지 않는다

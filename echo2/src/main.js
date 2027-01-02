@@ -3,7 +3,7 @@ import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import EchoSim from '../../src/sim.js';
 import '../../src/audio.js';
 import '../../src/music.js';
-import { Sim } from './rules.js';
+import { Chase as Sim } from './chase.js';
 import { fitCamera, skyline, toWorld } from './coords.js';
 import { loadEchoes, loadLook, saveEchoes, saveLook } from './store.js';
 import { Scaler } from './scaler.js';
@@ -52,8 +52,8 @@ function start() {
 
   /** 그래픽 옵션용 한 장면: 여러 적이 둘러싼 순간에서 멈춰 있다 (효과마다 무엇이 바뀌는지 보이도록) */
   function preview() {
-    const s = new Sim({ seed: 64, echoes: [], world: 'school' });
-    while (s.tick < 1800 && !s.over) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
+    const s = new Sim({ seed: 137, echoes: [], world: 'school' });
+    while (s.tick < 2190 && !s.over) { s.player.hp = s.player.maxhp; if (s.choices) s.choose(s.choices[0].id); s.step({ dx: 0, dy: 0 }); s.drainEvents(); }
     s.player.inv = 0; return s;
   }
   /** 그래픽 옵션 열고 닫기. 놀던 중이면 멈춘 그 장면을, 시작 화면이면 미리보기 장면을 보여 준다 */
@@ -74,7 +74,7 @@ function start() {
 
   function play() {
     Sfx.unlock(); sim = new Sim({ seed: (Math.random() * 2 ** 32) >>> 0, echoes, world: 'school' });
-    view.reset(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); Music.play('school'); Music.resume();
+    view.reset(); hud.clear(); acc = 0; slow = 0; endWait = 0; go('play'); hud.banner(BOSS.run, 130); Sfx.play('boss'); Music.play('school'); Music.resume();
   }
   function pause() { if (state === 'play' && !endWait) { go('paused'); Music.pause(); } }
   function resume() { if (state === 'paused' && !lost) { go('play'); Music.resume(); } }
@@ -99,7 +99,8 @@ function start() {
       if (ev.k === 'hurt') { hud.flash('hurt'); try { navigator.vibrate?.(Math.min(120, 20 + ev.dmg * 3)); } catch { /* 진동 없음 */ } }
       else if (ev.k === 'synergy') hud.banner(`⚡ ${SYNERGY[ev.id] || ''}`);
       else if (ev.k === 'swarm') hud.flash('edge');
-      else if (ev.k === 'banner' && !ev.hint) hud.banner(BOSS.warn, 170);   // 1편의 긴 설명(hint)은 말풍선·화살표·빨간 원이 대신한다
+      else if (ev.k === 'caught') { hud.flash('dark'); try { navigator.vibrate?.(200); } catch { /* 진동 없음 */ } }
+      else if (ev.k === 'banner' && !ev.hint) hud.banner(BOSS.turn, 200);   // 1편의 긴 설명(hint)은 말풍선·화살표·빨간 원이 대신한다
       else if (ev.k === 'autoPick') hud.banner(`🎁 ${ev.icon}`);
       if (ev.k === 'kill' && ev.type === 'boss') slow = 50;
     }

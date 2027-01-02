@@ -78,10 +78,12 @@ export const POSE = { none: 0, cheer: 1, limp: 2, cower: 3, hold: 4, carry: 5 };
 
 /** 햇살 방향 (해 쪽을 가리킴). 그림자와 창문 빛이 같은 방향을 쓴다 */
 export const SUN = new Vector3(-13, 24, -5).normalize();
+/** 창문 빛이 되풀이되는 길이(3D 칸) */
+export const PANE = 9.6;
 
 /** 모든 재질이 함께 쓰는 스위치 */
 export const shared = {
-  uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uLine: { value: 1 },
+  uReal: { value: 0 }, uAo: { value: 1 }, uRimOn: { value: 1 }, uTime: { value: 0 }, uSunlight: { value: 1 }, uDetail: { value: null }, uSunDir: { value: SUN }, uRoll: { value: 0 }, uYard: { value: 1e4 }, uLine: { value: 1 },
 };
 let detail = null;
 export function useRealTextures() { detail ||= detailTexture(); shared.uDetail.value = detail; }
@@ -147,15 +149,15 @@ const RIG_GLSL = `
     }
   }`;
 
-/* 창문으로 들어온 햇빛 모양: 창 3개, 유리 4칸씩 */
+/* 창문으로 들어온 햇빛 모양: 창마다 유리 4칸. 길(uRoll)과 함께 흐르고, 바깥(uYard부터)은 온통 햇빛이다 */
 const SUN_GLSL = `
-  uniform float uSunlight; uniform vec3 uSunDir;
+  uniform float uSunlight; uniform vec3 uSunDir; uniform float uRoll; uniform float uYard;
   float pane(float v, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(v)); }
   float windowLight(vec3 w) {
-    vec2 q = w.xz - uSunDir.xz / uSunDir.y * w.y - vec2(-2.6, 1.5);
+    vec2 q = w.xz - uSunDir.xz / uSunDir.y * w.y; float yard = smoothstep(uYard - 0.2, uYard + 0.2, w.z);
+    q -= vec2(-2.6, 1.5 - uRoll); q.y -= floor(q.y / ${PANE.toFixed(1)} + 0.5) * ${PANE.toFixed(1)};
     q = vec2(q.x * 0.949 - q.y * 0.315, q.x * 0.315 + q.y * 0.949);
-    float id = clamp(floor(q.y / 9.6 + 0.5), -1.0, 1.0); q.y -= id * 9.6;
-    return pane(abs(q.x) - 2.15, 1.9, 0.16) * pane(abs(q.y) - 1.5, 1.3, 0.16);
+    return mix(pane(abs(q.x) - 2.15, 1.9, 0.16) * pane(abs(q.y) - 1.5, 1.3, 0.16), 0.46, yard);
   }`;
 
 const BEGIN_LIGHT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunAmount;');

@@ -54,7 +54,7 @@ test('상황에 맞는 표정', () => {
   const sim = (o = {}) => ({ player: { x: 0, y: 0, hp: 100, maxhp: 100 }, hazards: [], enemies: [], ...o }), s = { ouch: 0, cheer: 0, treat: 0 }, f = (o, e = {}, still = 0) => heroFace(sim(o), { ...s, ...e }, still, 0);
   assert.equal(f(), 'smile'); assert.equal(f({}, { ouch: 5, cheer: 5 }), 'ouch'); assert.equal(f({}, { cheer: 5 }), 'happy'); assert.equal(f({}, { treat: 5 }), 'star');
   assert.equal(f({ enemies: [{ x: 40, y: 0, r: 14 }] }), 'brave'); assert.equal(f({ enemies: [{ x: 400, y: 0, r: 14 }] }), 'smile'); assert.equal(f({ hazards: [{ state: 'warn', x: 10, y: 0, r: 40 }] }), 'wow');
-  assert.equal(f({ player: { x: 0, y: 0, hp: 20, maxhp: 100 } }), 'worry'); assert.equal(f({ over: true, result: 'clear' }), 'star'); assert.equal(f({ over: true, result: 'dead' }), 'cry');
+  assert.equal(f({ player: { x: 0, y: 0, hp: 20, maxhp: 100 } }), 'worry'); assert.equal(f({}, { near: 0.3 }), 'worry'); assert.equal(f({}, { near: 0.8 }), 'wow'); assert.equal(f({ over: true, result: 'clear' }), 'star'); assert.equal(f({ over: true, result: 'dead' }), 'cry');
   assert.equal(hurtFace({ state: 'walk', inv: 0 }, 10, 300), 'cry'); assert.equal(hurtFace({ state: 'walk', inv: 0 }, 400, 300), 'smile'); assert.equal(hurtFace({ state: 'walk', inv: 0 }, 400, 60), 'star'); assert.equal(hurtFace({ state: 'walk', inv: 0, waiting: true }, 400, 300), 'worry');
   assert.equal(rescueFace({ state: 'wait', kind: 'child', t: 0 }), 'cry'); assert.equal(rescueFace({ state: 'done', kind: 'child', t: 0 }), 'happy'); assert.equal(echoFace({ inv: 3 }, 0, 0, 0), 'ouch');
   const used = new Set(); for (let t = 0; t < 30000; t += 100) { used.add(show(t)); assert.ok(FACE[idle(t, 3)] !== undefined); } assert.ok(used.size >= 7);

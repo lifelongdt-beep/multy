@@ -42,7 +42,8 @@ export function heroFace(sim, s, still, now) {
   if (sim.helperShield?.()) return study(now);
   const near = (o, r) => Math.hypot(o.x - p.x, o.y - p.y) < r;
   if (sim.hazards.some((h) => h.state === 'warn' && near(h, (h.r || 40) + 26)) || sim.enemies.some((e) => e.warn && near(e, e.r + 70))) return 'wow';
-  if (p.hp < p.maxhp * 0.3) return 'worry';
+  if (s.near > 0.45) return 'wow';   // 어둠이 바로 등 뒤에 있다
+  if (s.near > 0.15 || p.hp < p.maxhp * 0.3) return 'worry';
   if (sim.bossAlive || sim.enemies.some((e) => !(e.calm > 0) && near(e, e.r + 74))) return 'brave';
   return still > 1.5 * TICK ? idle(now) : 'smile';
 }

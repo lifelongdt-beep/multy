@@ -29,10 +29,11 @@ function check(g, limit, floor = true) {
   g.computeBoundingBox(); if (floor) assert.ok(g.boundingBox.min.y >= -0.05, `바닥 ${g.boundingBox.min.y}`);
   return new Set(Array.from({ length: n }, (_, i) => rig.getX(i)));
 }
+/** 보스는 마주 볼 때(boss)와 쫓아올 때(giant) 가운데 하나만 화면에 나온다 */
 const walks = (joints, name) => { for (const j of ['legL', 'legR', 'armL', 'armR', 'head']) assert.ok(joints.has(RIG[j]), `${name}: ${j} 관절`); };
 for (const [group, set] of Object.entries({ ENEMY, PERSON, ITEM })) for (const k of Object.keys(set)) {
   test(`장난감 ${group}.${k}: 가볍고, 재질과 관절이 있고, 바닥 위에 있다`, () => {
-    const joints = check(set[k](), k === 'boss' ? 4500 : group === 'PERSON' ? 4700 : 1600, group !== 'ITEM');
+    const joints = check(set[k](), k === 'boss' || k === 'giant' ? 4500 : group === 'PERSON' ? 4700 : 1600, group !== 'ITEM');
     if (group === 'PERSON') walks(joints, k);
   });
 }
@@ -43,7 +44,7 @@ test('사실적 스킨에 장난감 스킨과 똑같은 종류가 모두 있다'
 });
 for (const [group, set] of Object.entries({ REAL_ENEMY, REAL_PERSON })) for (const k of Object.keys(set)) {
   test(`사실적 ${group}.${k}: 재질이 여러 가지이고, 관절이 있고, 감당할 무게다`, () => {
-    const g = set[k](), joints = check(g, k === 'boss' ? 17000 : group === 'REAL_PERSON' ? 20000 : 7000), a = g.getAttribute('aTex'), kinds = new Set(Array.from({ length: a.count }, (_, i) => a.getX(i)));
+    const g = set[k](), joints = check(g, k === 'boss' || k === 'giant' ? 17000 : group === 'REAL_PERSON' ? 20000 : 7000), a = g.getAttribute('aTex'), kinds = new Set(Array.from({ length: a.count }, (_, i) => a.getX(i)));
     if (group === 'REAL_PERSON') { walks(joints, k); assert.ok(kinds.size >= 5, `결 ${kinds.size}가지`); } else assert.ok(kinds.size >= 2, `결 ${kinds.size}가지`);
   });
 }

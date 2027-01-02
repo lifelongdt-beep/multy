@@ -30,6 +30,8 @@
   /* 알림은 경기장 위쪽(칠판 자리), 카드는 경기장 아래쪽 빈 자리에만 놓는다 */
   #info { display: flex; flex-direction: column; gap: 5px; align-items: center; margin-top: 4px; }
   #boss { position: relative; width: min(calc(100% - 108px), 300px); height: 22px; }
+  #road { position: relative; width: min(calc(100% - 108px), 300px); height: 22px; } #road .bar { position: absolute; inset: 7px 0; height: 8px; background: rgba(51, 36, 74, .82); } #roadfill { background: linear-gradient(90deg, #9a80ff, #5dffa0); }
+  #road span { position: absolute; top: 0; font-size: 17px; line-height: 22px; transform: translateX(-50%); } #road #foe { z-index: 1; } #road #me { transform: translateX(-50%) scaleX(-1); } #road #goal { left: 97%; }
   #mission { display: flex; gap: 7px; align-items: center; padding: 4px 10px; font-size: 16px; line-height: 1.3; background: rgba(13, 74, 52, .88); } #mission.wait { background: #ffd84d; color: #3a2a00; }
   #mission .bar { height: 8px; width: 92px; } #mission.wait .bar { background: #3a2a0033; } #missionbar { background: #5dffa0; } #mission.wait #missionbar { background: #17845a; } #missionwait { font-size: 13px; font-weight: 800; } #missiongift { font-size: 13px; }
   .aid { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #1fae74; color: #fff; font-size: 15px; line-height: 1; font-weight: 900; }
@@ -47,12 +49,14 @@
   .bubble::after { content: ""; position: absolute; left: var(--tail, 50%); bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #fffdf6ee; }
   .bubble[data-tone="wait"] { background: #ffd84d; } .bubble[data-tone="wait"]::after { border-top-color: #ffd84d; } .bubble[data-tone="hurt"] { background: #ffdbe0; } .bubble[data-tone="hurt"]::after { border-top-color: #ffdbe0; } .bubble[data-tone="happy"] { background: #ffe1ec; } .bubble[data-tone="happy"]::after { border-top-color: #ffe1ec; }
   /* 가로 화면: 경기장 양옆이 비어 있으므로 알림은 왼쪽, 카드는 오른쪽 */
+  #road:has(~ #mission:not([hidden])) { display: none; }   /* 친구를 데려가는 동안은 그 막대만 */
+  @media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 6/5) { #info { position: relative; } #road { position: absolute; top: 0; } #banner, #mission { position: relative; z-index: 1; } }   /* 짧은 화면: 알림이 진행 줄 위에 겹친다 */
   @media (min-aspect-ratio: 6/5) {
-    #info { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(50vw + 33vh); width: min(280px, calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px)); margin: 0; align-items: flex-end; } #boss { width: 100%; } #items, body.choosing #items { display: block; left: auto; right: calc(50vw + 33vh); transform: none; max-width: calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px); }
+    #info { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(50vw + 33vh); width: min(280px, calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px)); margin: 0; align-items: flex-end; } #boss, #road { width: 100%; } #items, body.choosing #items { display: block; left: auto; right: calc(50vw + 33vh); transform: none; max-width: calc(50vw - 33vh - env(safe-area-inset-left, 0px) - 10px); }
     #cards { left: calc(50vw + 33vh); bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 112px); transform: none; width: min(230px, calc(50vw - 33vh - env(safe-area-inset-right, 0px) - 10px)); } .crow { grid-template-columns: 1fr; }
   }
   .fx { position: fixed; inset: 0; pointer-events: none; opacity: 0; } .fx.on { animation: fx .5s ease-out; } @keyframes fx { from { opacity: 1; } to { opacity: 0; } }
-  #hurt { box-shadow: inset 0 0 70px 18px #ff2e47; } #edge { box-shadow: inset 0 0 60px 14px #ff9f2e; }
+  #hurt { box-shadow: inset 0 0 70px 18px #ff2e47; } #edge { box-shadow: inset 0 0 60px 14px #ff9f2e; } #dark { box-shadow: inset 0 0 110px 50px #3a0f7a; }
   .sheet { position: fixed; inset: 0; display: grid; place-items: end center; padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 30px); }
   #paused, #end { background: #33244a88; place-items: center; }
   .panel { background: var(--paper); border-radius: 24px; padding: 22px 20px; width: min(100%, 350px); text-align: center; box-shadow: 0 8px 0 #33244a33; }
@@ -79,7 +83,7 @@
 </head>
 <body>
 <canvas id="c" aria-label="Echo Rush 2 game"></canvas>
-<div id="hurt" class="fx"></div><div id="edge" class="fx"></div>
+<div id="hurt" class="fx"></div><div id="edge" class="fx"></div><div id="dark" class="fx"></div>
 <div id="talk" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div id="top">
@@ -89,6 +93,7 @@
   </div>
   <div id="info">
     <div id="boss" hidden><div class="bar"><i id="bosshp"></i></div><span id="bossname"></span></div>
+    <div id="road" role="img" hidden><div class="bar"><i id="roadfill"></i></div><span id="foe">😱</span><span id="me">🏃</span><span id="goal">🏫</span></div>
     <div id="mission" class="pill" role="img" hidden><span>🤕</span><div class="bar"><i id="missionbar"></i></div><span class="aid">✚</span><span id="missionwait" hidden></span><span id="missiongift">🎁×2</span></div>
     <div id="banner" role="status" hidden></div>
   </div>
